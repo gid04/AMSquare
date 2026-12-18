@@ -1,6 +1,7 @@
 import React, { useEffect, useMemo, useRef, useState } from 'react';
 import { useMutation, useQuery } from 'convex/react';
-import { Check, ChevronsUpDown, Loader2, Plus, X } from 'lucide-react';
+import { Check, ChevronsUpDown, Link2, Loader2, Plus, X } from 'lucide-react';
+import { useConnectKontar } from './KontarPanel';
 import { api } from '../convex/_generated/api';
 import { getSessionToken } from '../utils/session';
 
@@ -45,6 +46,8 @@ export const BusinessSwitcher: React.FC<BusinessSwitcherProps> = ({ businessName
   const businesses = useQuery(api.businesses.list, canManage && sessionToken ? { sessionToken } : 'skip');
   const switchTo = useMutation(api.businesses.switchTo);
   const create = useMutation(api.businesses.create);
+  const kontar = useQuery(api.kontar.status, canManage && sessionToken ? { sessionToken } : 'skip');
+  const { connect: connectKontar, busy: connectingKontar, error: kontarError } = useConnectKontar();
 
   const [open, setOpen] = useState(false);
   const [creating, setCreating] = useState(false);
@@ -149,6 +152,17 @@ export const BusinessSwitcher: React.FC<BusinessSwitcherProps> = ({ businessName
             >
               <Plus className="w-4 h-4" /> New business
             </button>
+            {kontar?.canConnect && (
+              <button
+                onClick={connectKontar}
+                disabled={connectingKontar}
+                className="w-full flex items-center gap-2 px-3 py-2 text-sm text-slate-300 hover:bg-white/5"
+                title="Add a business from your Kontar account"
+              >
+                {connectingKontar ? <Loader2 className="w-4 h-4 animate-spin" /> : <Link2 className="w-4 h-4" />} Connect Kontar business
+              </button>
+            )}
+            {kontarError && <p className="px-3 pb-1 text-xs text-red-400">{kontarError}</p>}
           </div>
         </div>
       )}

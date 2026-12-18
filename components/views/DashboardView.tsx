@@ -3,6 +3,7 @@ import React, { useMemo, useState } from 'react';
 import { AreaChart, Area, XAxis, YAxis, CartesianGrid, Tooltip, ResponsiveContainer, PieChart, Pie, Cell, Legend } from 'recharts';
 import { ArrowUpRight, ArrowDownRight, DollarSign, CreditCard, Scale, Briefcase, AlertCircle, Plus } from 'lucide-react';
 import { Metric, ChartData, UserData, Transaction, View } from '../../types';
+import { KontarPanel } from '../KontarPanel';
 
 interface DashboardViewProps {
   userData?: UserData;
@@ -167,6 +168,8 @@ export const DashboardView: React.FC<DashboardViewProps> = ({ userData, transact
           </div>
         </div>
       )}
+
+      <KontarPanel />
 
       {/* Metrics Grid */}
       <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-4 gap-4">
