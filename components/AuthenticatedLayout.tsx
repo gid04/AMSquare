@@ -332,6 +332,7 @@ export const AuthenticatedLayout: React.FC<AuthenticatedLayoutProps> = ({
         isCollapsed={isSidebarCollapsed}
         toggleCollapse={() => setIsSidebarCollapsed(!isSidebarCollapsed)}
         businessName={userData.businessName}
+        canManageBusinesses={userData.userType === 'main'}
         hasBusinessAlert={false}
         hasRegulationsAlert={false}
         userName={`${userData.firstName} ${userData.lastName}`}

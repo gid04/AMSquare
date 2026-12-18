@@ -1,16 +1,16 @@
 import { v } from "convex/values";
 import { mutation, query } from "./_generated/server";
-import { assertOwned, businessIdOf, requireUser } from "./lib/session";
+import { assertOwned, ownership, requireMember } from "./lib/session";
 
 // Get notifications of the signed-in user's business
 export const getNotifications = query({
     args: { sessionToken: v.string() },
     handler: async (ctx, args) => {
-        const user = await requireUser(ctx, args.sessionToken);
-        const businessId = businessIdOf(user);
+        const m = await requireMember(ctx, args.sessionToken);
+        const businessId = m.business._id;
         return await ctx.db
             .query("notifications")
-            .withIndex("by_user", (q) => q.eq("userId", businessId))
+            .withIndex("by_business", (q) => q.eq("businessId", businessId))
             .order("desc")
             .collect();
     },
@@ -27,10 +27,10 @@ export const createNotification = mutation({
     },
     handler: async (ctx, args) => {
         const { sessionToken, ...notifData } = args;
-        const user = await requireUser(ctx, sessionToken);
+        const m = await requireMember(ctx, sessionToken);
         return await ctx.db.insert("notifications", {
             ...notifData,
-            userId: businessIdOf(user),
+            ...ownership(m.business),
             time: "Just now", // In a real app, you'd calculate this or use a timestamp
             read: false,
             createdAt: Date.now(),
@@ -42,8 +42,8 @@ export const createNotification = mutation({
 export const markAsRead = mutation({
     args: { sessionToken: v.string(), notificationId: v.id("notifications") },
     handler: async (ctx, args) => {
-        const user = await requireUser(ctx, args.sessionToken);
-        assertOwned(await ctx.db.get(args.notificationId), businessIdOf(user), "Notification");
+        const m = await requireMember(ctx, args.sessionToken);
+        assertOwned(await ctx.db.get(args.notificationId), m.business, "Notification");
         await ctx.db.patch(args.notificationId, { read: true });
     },
 });
@@ -52,11 +52,11 @@ export const markAsRead = mutation({
 export const markAllAsRead = mutation({
     args: { sessionToken: v.string() },
     handler: async (ctx, args) => {
-        const user = await requireUser(ctx, args.sessionToken);
-        const businessId = businessIdOf(user);
+        const m = await requireMember(ctx, args.sessionToken);
+        const businessId = m.business._id;
         const unread = await ctx.db
             .query("notifications")
-            .withIndex("by_user_and_read", (q) => q.eq("userId", businessId).eq("read", false))
+            .withIndex("by_business_and_read", (q) => q.eq("businessId", businessId).eq("read", false))
             .collect();
 
         for (const notif of unread) {

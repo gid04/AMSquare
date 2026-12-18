@@ -1,5 +1,5 @@
 import React, { useState, useEffect } from 'react';
-import { generateBusinessReport } from '../../services/geminiService';
+import { generateBusinessReport } from '../../services/agentService';
 import { FileText, Download, Loader2, RefreshCw, Copy, Check, MapPin, Layers, Printer, Sparkles, Calendar, ArrowRight, History, Inbox } from 'lucide-react';
 import { UserData } from '../../types';
 

@@ -1,9 +1,9 @@
 
 import React, { useState, useEffect, useRef } from 'react';
-import { createAnalystChat } from '../../services/geminiService';
+import { createAnalystChat } from '../../services/agentService';
 import { ChatMessage, AutomationRule, UserData, ChatSession, ManagedUser } from '../../types';
 import { Send, Share2, Search, Paperclip, Mic, ChevronRight, MessageSquarePlus, MoreHorizontal, X, File as FileIcon, Image as ImageIcon, Zap, Trash2, Loader2, UserPlus, Users, Check, FileText, Download, AlertCircle } from 'lucide-react';
-import { Chat, GenerateContentResponse } from '@google/genai';
+import type { AgentChat, AgentChunk } from '../../services/agentService';
 
 interface AnalystViewProps {
     onAddRule?: (rule: AutomationRule) => void;
@@ -219,7 +219,7 @@ export const AnalystView: React.FC<AnalystViewProps> = ({ onAddRule, userData, s
   // UI State
   const [isAddMemberOpen, setIsAddMemberOpen] = useState(false);
 
-  const chatSession = useRef<Chat | null>(null);
+  const chatSession = useRef<AgentChat | null>(null);
   const messagesEndRef = useRef<HTMLDivElement>(null);
   const fileInputRef = useRef<HTMLInputElement>(null);
 
@@ -651,7 +651,7 @@ export const AnalystView: React.FC<AnalystViewProps> = ({ onAddRule, userData, s
       }]);
 
       for await (const chunk of result) {
-        const chunkText = (chunk as GenerateContentResponse).text;
+        const chunkText = (chunk as AgentChunk).text;
         if (chunkText) {
           fullText += chunkText;
           

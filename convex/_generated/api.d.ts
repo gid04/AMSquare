@@ -11,6 +11,7 @@
 import type * as actions from "../actions.js";
 import type * as auth from "../auth.js";
 import type * as automations from "../automations.js";
+import type * as businesses from "../businesses.js";
 import type * as emails from "../emails.js";
 import type * as invoices from "../invoices.js";
 import type * as lib_session from "../lib/session.js";
@@ -30,6 +31,7 @@ declare const fullApi: ApiFromModules<{
   actions: typeof actions;
   auth: typeof auth;
   automations: typeof automations;
+  businesses: typeof businesses;
   emails: typeof emails;
   invoices: typeof invoices;
   "lib/session": typeof lib_session;

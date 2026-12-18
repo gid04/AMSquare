@@ -44,6 +44,10 @@ export default defineSchema({
     paymentDate: v.optional(v.string()),
     amsid: v.optional(v.string()),
 
+    // Multi-business: the business an owner is working in, or the business a staff member belongs to
+    activeBusinessId: v.optional(v.id("businesses")),
+    businessId: v.optional(v.id("businesses")),
+
     // Settings and preferences
     theme: v.optional(v.union(v.literal("light"), v.literal("dark"))),
     language: v.optional(v.string()),
@@ -84,7 +88,35 @@ export default defineSchema({
   })
     .index("by_email", ["email"])
     .index("by_main_user", ["mainUserId"])
-    .index("by_invitation_token", ["invitationToken"]),
+    .index("by_invitation_token", ["invitationToken"])
+    .index("by_business", ["businessId"]),
+
+  // Businesses. One owner can hold several, arranged in a tree
+  // (for example a holding company, its branches, and the businesses under them).
+  businesses: defineTable({
+    ownerId: v.id("users"),
+    name: v.string(),
+    kind: v.optional(v.string()), // "Holding", "Branch", "Business", "Client"
+    parentId: v.optional(v.id("businesses")),
+    niche: v.optional(v.string()),
+    location: v.optional(v.string()),
+    legalStructure: v.optional(v.string()),
+    operationRange: v.optional(v.array(v.string())),
+    size: v.optional(v.string()),
+    funding: v.optional(v.object({
+      round: v.string(),
+      amount: v.number(),
+      date: v.string(),
+      source: v.string(),
+      investorCount: v.number(),
+    })),
+    hasConnectedBank: v.optional(v.boolean()),
+    staffResidencies: v.optional(v.array(v.string())),
+    createdAt: v.number(),
+    updatedAt: v.number(),
+  })
+    .index("by_owner", ["ownerId"])
+    .index("by_parent", ["parentId"]),
 
   // Login sessions. Only a SHA-256 hash of the token is stored.
   sessions: defineTable({
@@ -117,10 +149,13 @@ export default defineSchema({
       platforms: v.array(v.string()),
     }))),
 
+    businessId: v.optional(v.id("businesses")),
+
     createdAt: v.number(),
     updatedAt: v.number(),
   })
     .index("by_user", ["userId"])
+    .index("by_business", ["businessId"])
     .index("by_user_and_status", ["userId", "status"]),
 
   // Discount codes
@@ -133,10 +168,13 @@ export default defineSchema({
     type: v.union(v.literal("Percentage"), v.literal("Fixed")),
     status: v.union(v.literal("Active"), v.literal("Expired")),
 
+    businessId: v.optional(v.id("businesses")),
+
     createdAt: v.number(),
     updatedAt: v.number(),
   })
     .index("by_user", ["userId"])
+    .index("by_business", ["businessId"])
     .index("by_service", ["serviceId"])
     .index("by_code", ["code"]),
 
@@ -168,10 +206,13 @@ export default defineSchema({
     sentViaEmail: v.optional(v.boolean()),
     sentAt: v.optional(v.number()),
 
+    businessId: v.optional(v.id("businesses")),
+
     createdAt: v.number(),
     updatedAt: v.number(),
   })
     .index("by_user", ["userId"])
+    .index("by_business", ["businessId"])
     .index("by_status", ["status"])
     .index("by_user_and_status", ["userId", "status"]),
 
@@ -212,11 +253,14 @@ export default defineSchema({
     serviceId: v.optional(v.id("services")),
     location: v.optional(v.string()),
 
+    businessId: v.optional(v.id("businesses")),
+
     createdAt: v.number(),
     updatedAt: v.number(),
   })
     .index("by_user", ["userId"])
-    .index("by_user_and_date", ["userId", "date"]),
+    .index("by_user_and_date", ["userId", "date"])
+    .index("by_business_and_date", ["businessId", "date"]),
 
   // Notifications
   notifications: defineTable({
@@ -228,10 +272,14 @@ export default defineSchema({
     read: v.boolean(),
     actionLabel: v.optional(v.string()),
 
+    businessId: v.optional(v.id("businesses")),
+
     createdAt: v.number(),
   })
     .index("by_user", ["userId"])
-    .index("by_user_and_read", ["userId", "read"]),
+    .index("by_user_and_read", ["userId", "read"])
+    .index("by_business", ["businessId"])
+    .index("by_business_and_read", ["businessId", "read"]),
 
   // Automation Rules
   automations: defineTable({
@@ -242,8 +290,11 @@ export default defineSchema({
     isActive: v.boolean(),
     config: v.any(), // Flexible configuration object
 
+    businessId: v.optional(v.id("businesses")),
+
     createdAt: v.number(),
     updatedAt: v.number(),
   })
-    .index("by_user", ["userId"]),
+    .index("by_user", ["userId"])
+    .index("by_business", ["businessId"]),
 });

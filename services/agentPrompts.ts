@@ -1,27 +1,16 @@
+// Prompts for Ralph, the AMSquare financial agent. Built on the server (api/agent.ts) so the
+// browser can't turn the agent into a general-purpose proxy for the API key.
 
-import { GoogleGenAI, Chat, GenerateContentResponse } from "@google/genai";
-
-const apiKey = process.env.API_KEY || '';
-
-// Initialize client securely. 
-// Note: In a real production app, never expose keys in client-side code without proxy or strict restrictions.
-const ai = new GoogleGenAI({ apiKey });
-
-interface AgentConfig {
+export interface AgentConfig {
   name?: string;
   personality?: string;
-  model?: string;
-  context?: string; // New field for dynamic app data
+  context?: string; // live app data the agent can use
 }
 
-/**
- * Creates a chat session tailored for AMSquare Enterprise Financial Agent.
- */
-export const createAnalystChat = (config?: AgentConfig): Chat => {
-  const modelName = config?.model === 'Pro' ? 'gemini-2.0-flash' : 'gemini-2.0-flash';
-  const agentName = config?.name || 'Ralph';
-  const personality = config?.personality || 'Professional';
-  const appData = config?.context || "No live data available.";
+export const buildChatSystemPrompt = (config: AgentConfig): string => {
+  const agentName = config.name || 'Ralph';
+  const personality = config.personality || 'Professional';
+  const appData = config.context || "No live data available.";
 
   let toneInstruction = "You are professional, precise, authoritative, and proactive. You don't just answer questions; you provide financial strategy.";
 
@@ -50,10 +39,7 @@ export const createAnalystChat = (config?: AgentConfig): Chat => {
       break;
   }
 
-  return ai.chats.create({
-    model: modelName,
-    config: {
-      systemInstruction: `You are ${agentName}, the AMSquare Enterprise Financial Agent—acting as the Chief Financial Officer (CFO).
+  return `You are ${agentName}, the AMSquare Enterprise Financial Agent—acting as the Chief Financial Officer (CFO).
       
       Your Capabilities:
       1.  **Predictive Analysis**: Forecast cash flow, identify insolvency risks, and project revenue.
@@ -79,20 +65,15 @@ export const createAnalystChat = (config?: AgentConfig): Chat => {
       - Use **Tables** to present comparison data, lists of expenses, or schedules.
       - Use **Lists** (bulleted or numbered) for steps or recommendations.
       - Use **Headers** (###) to separate sections of your response.
-      - Keep paragraphs concise and readable.`,
-      temperature: 0.5,
-    },
-  });
+      - Keep paragraphs concise and readable.`;
 };
 
-/**
- * Generates a financial report based on a topic.
- */
-export const generateBusinessReport = async (topic: string): Promise<string> => {
-  try {
-    const response: GenerateContentResponse = await ai.models.generateContent({
-      model: 'gemini-2.0-flash',
-      contents: `Draft a formal Financial Document for AMSquare Enterprise.
+export const REPORT_SYSTEM_PROMPT = `You are the AMSquare Enterprise Financial Agent. You are generating a high-stakes business report.
+        Use a formal, corporate, and authoritative tone.
+        Assume access to the company's full financial ledger and regional regulatory databases.
+        Your output must be formatted in clean, readable Markdown.`;
+
+export const buildReportPrompt = (topic: string): string => `Draft a formal Financial Document for AMSquare Enterprise.
       
       Request Details: ${topic}
       
@@ -103,18 +84,4 @@ export const generateBusinessReport = async (topic: string): Promise<string> => 
       3.  **Strategic Recommendations**: Actionable steps for the Board.
       4.  **Risk Assessment**: High/Medium/Low risk factors.
       
-      Use professional formatting with clear headers.`,
-      config: {
-        systemInstruction: `You are the AMSquare Enterprise Financial Agent. You are generating a high-stakes business report.
-        Use a formal, corporate, and authoritative tone.
-        Assume access to the company's full financial ledger and regional regulatory databases.
-        Your output must be formatted in clean, readable Markdown.`,
-        temperature: 0.3, // Lower temperature for more consistent, analytical reports
-      }
-    });
-    return response.text || "Failed to generate report.";
-  } catch (error) {
-    console.error("Report generation error:", error);
-    return "An error occurred while generating the report. Please try again.";
-  }
-};
+      Use professional formatting with clear headers.`;

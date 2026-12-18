@@ -49,6 +49,16 @@ const App: React.FC = () => {
     }
   }, [sessionToken, userData]);
 
+  // Accounts created before one login could hold several businesses get their first
+  // business record the first time they open the app.
+  const ensureDefaultBusiness = useMutation(api.businesses.ensureDefault);
+  const [setupError, setSetupError] = useState('');
+  useEffect(() => {
+    if (sessionToken && userData?.needsBusinessSetup) {
+      ensureDefaultBusiness({ sessionToken }).catch((err) => setSetupError(err.message || 'Could not load your business.'));
+    }
+  }, [sessionToken, userData?.needsBusinessSetup]);
+
   const handleUpdateUserData = async (updates: Partial<UserData>) => {
     if (sessionToken) {
       await updateUser({
@@ -86,6 +96,7 @@ const App: React.FC = () => {
     accessLevel: userData.accessLevel as any,
     mainUserId: userData.mainUserId as any,
     _id: userData._id as any,
+    activeBusinessId: userData.needsBusinessSetup ? undefined : userData.activeBusinessId,
   } : null;
 
   // Check for invitation token in URL
@@ -102,8 +113,12 @@ const App: React.FC = () => {
   return (
     <>
       <Analytics />
-      {isAuthenticated && convertedUserData && !convertedUserData.isFreshSignup ? <AuthenticatedLayout
-        key={justSignedUp ? 'fresh-signup' : 'standard-session'}
+      {isAuthenticated && userData?.needsBusinessSetup ? (
+        <div className="flex h-screen items-center justify-center text-sm text-slate-500">
+          {setupError || 'Loading your business…'}
+        </div>
+      ) : isAuthenticated && convertedUserData && !convertedUserData.isFreshSignup ? <AuthenticatedLayout
+        key={`${convertedUserData.activeBusinessId ?? 'none'}-${justSignedUp ? 'fresh-signup' : 'standard-session'}`}
         userData={convertedUserData}
         onLogout={handleLogout}
         onUpdateUserData={handleUpdateUserData}

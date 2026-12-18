@@ -68,6 +68,7 @@ export interface UserData {
   userType?: 'main' | 'staff';
   accessLevel?: 'Admin' | 'Manager' | 'Editor' | 'Viewer' | 'Investor';
   mainUserId?: string; // For staff members
+  activeBusinessId?: string; // The business currently open (one login can hold several)
   hasConnectedBank?: boolean;
   completedRequirements?: string[]; // Track IDs of completed onboarding tasks
   // New Settings Fields

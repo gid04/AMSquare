@@ -86,13 +86,37 @@ export async function requireUser(ctx: QueryCtx, sessionToken: string): Promise<
     return user;
 }
 
-// The account that owns the business data: the owner themself, or the owner a staff member works for.
-export function businessIdOf(user: Doc<"users">): Id<"users"> {
-    if (user.userType === "staff") {
-        if (!user.mainUserId) throw new Error("Staff account is not linked to a business.");
-        return user.mainUserId;
+export type Member = {
+    user: Doc<"users">;
+    business: Doc<"businesses">;
+    role: AccessLevel;
+};
+
+// The business the user is working in: an owner's active business (or their first one),
+// or the business a staff member belongs to. Null until the account has a business record.
+export async function activeBusinessOf(
+    ctx: QueryCtx,
+    user: Doc<"users">
+): Promise<Doc<"businesses"> | null> {
+    if (user.userType === "main") {
+        if (user.activeBusinessId) {
+            const b = await ctx.db.get(user.activeBusinessId);
+            if (b && b.ownerId === user._id) return b;
+        }
+        return await ctx.db
+            .query("businesses")
+            .withIndex("by_owner", (q) => q.eq("ownerId", user._id))
+            .first();
     }
-    return user._id;
+    if (user.businessId) return await ctx.db.get(user.businessId);
+    return null;
+}
+
+export async function requireMember(ctx: QueryCtx, sessionToken: string): Promise<Member> {
+    const user = await requireUser(ctx, sessionToken);
+    const business = await activeBusinessOf(ctx, user);
+    if (!business) throw new Error("Your business is still being set up. Please reload the page.");
+    return { user, business, role: accessLevelOf(user) };
 }
 
 export function accessLevelOf(user: Doc<"users">): AccessLevel {
@@ -100,8 +124,8 @@ export function accessLevelOf(user: Doc<"users">): AccessLevel {
     return user.accessLevel ?? "Viewer";
 }
 
-export function requireRole(user: Doc<"users">, allowed: AccessLevel[]) {
-    if (!allowed.includes(accessLevelOf(user))) {
+export function requireRole(member: Member, allowed: AccessLevel[]) {
+    if (!allowed.includes(member.role)) {
         throw new Error("You don't have permission to do this.");
     }
 }
@@ -111,14 +135,19 @@ export const EDITORS: AccessLevel[] = ["Admin", "Manager", "Editor"];
 export const MANAGERS: AccessLevel[] = ["Admin", "Manager"];
 export const ADMINS: AccessLevel[] = ["Admin"];
 
-// Check that a record belongs to the caller's business.
-export function assertOwned<T extends { userId: Id<"users"> }>(
+// Check that a record belongs to the caller's active business.
+export function assertOwned<T extends { businessId?: Id<"businesses"> }>(
     doc: T | null,
-    businessId: Id<"users">,
+    business: Doc<"businesses">,
     what = "Record"
 ): T {
-    if (!doc || doc.userId !== businessId) throw new Error(`${what} not found.`);
+    if (!doc || doc.businessId !== business._id) throw new Error(`${what} not found.`);
     return doc;
+}
+
+// Fields every business record gets on insert. userId stays the owner for older code paths.
+export function ownership(business: Doc<"businesses">) {
+    return { userId: business.ownerId, businessId: business._id };
 }
 
 // Fields that must never leave the server.
@@ -159,7 +188,7 @@ export const SELF_EDITABLE_FIELDS = [
     "funding",
 ] as const;
 
-// Business profile fields only the owner or an Admin may change.
+// Profile fields that live on the business, not the person. The UI calls the name "businessName".
 export const BUSINESS_FIELDS = new Set<string>([
     "businessName",
     "niche",
@@ -169,7 +198,21 @@ export const BUSINESS_FIELDS = new Set<string>([
     "size",
     "funding",
     "hasConnectedBank",
+    "staffResidencies",
 ]);
+
+export function toBusinessPatch(fields: Record<string, unknown>): Record<string, unknown> {
+    const out: Record<string, unknown> = {};
+    for (const [key, value] of Object.entries(fields)) {
+        if (!BUSINESS_FIELDS.has(key)) continue;
+        if (key === "businessName") {
+            if (typeof value === "string" && value.trim()) out.name = value.trim();
+        } else {
+            out[key] = value;
+        }
+    }
+    return out;
+}
 
 export function pickAllowed(
     updates: Record<string, unknown>,
@@ -184,5 +227,6 @@ export function pickAllowed(
 
 export function selfEditableFor(user: Doc<"users">): readonly string[] {
     if (accessLevelOf(user) === "Admin") return SELF_EDITABLE_FIELDS;
-    return SELF_EDITABLE_FIELDS.filter((f) => !BUSINESS_FIELDS.has(f));
+    // Anyone may record their own residency for the Regulations view; other business fields need Admin.
+    return SELF_EDITABLE_FIELDS.filter((f) => !BUSINESS_FIELDS.has(f) || f === "staffResidencies");
 }

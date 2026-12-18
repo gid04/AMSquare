@@ -75,3 +75,89 @@ test("signup, verify, data isolation", async () => {
   // getUserByEmail is gone
   const authMod: any = await import("./auth"); expect(authMod.getUserByEmail).toBeUndefined(); expect(authMod.me).toBeDefined();
 });
+
+async function signUp(t: any, email: string, businessName: string) {
+  const logs: string[] = [];
+  const orig = console.log;
+  console.log = (...a: any[]) => { logs.push(a.join(" ")); };
+  await t.mutation(api.auth.completeSignup, { email, firstName: "F", lastName: "L", businessName, niche: "n", location: "Lagos", legalStructure: "LLC", operationRange: [], size: "1" });
+  await t.finishAllScheduledFunctions(vi.runAllTimers);
+  console.log = orig;
+  const code = logs.join("\n").match(new RegExp(`OTP for ${email}: (\\d{6})`))![1];
+  const r: any = await t.mutation(api.auth.verifyOTP, { email, code });
+  return r.sessionToken as string;
+}
+
+test("one login holds several businesses", async () => {
+  vi.useFakeTimers();
+  const t = convexTest(schema, modules);
+  const tok = await signUp(t, "boss@x.com", "FTK");
+  const me: any = await t.query(api.auth.me, { sessionToken: tok });
+  expect(me.businessName).toBe("FTK");
+  const ftkId = me.activeBusinessId;
+
+  await t.mutation(api.transactions.createTransaction, { sessionToken: tok, date: "2026-12-01", description: "ftk", category: "Revenue", amount: 5, status: "Completed", type: "credit" });
+
+  // New business under FTK becomes active, and starts empty
+  const { businessId: studios } = await t.mutation(api.businesses.create, { sessionToken: tok, name: "Vantar Studios", kind: "Branch", parentId: ftkId });
+  expect(((await t.query(api.auth.me, { sessionToken: tok })) as any).businessName).toBe("Vantar Studios");
+  expect((await t.query(api.transactions.getTransactions, { sessionToken: tok })).length).toBe(0);
+  await t.mutation(api.transactions.createTransaction, { sessionToken: tok, date: "2026-12-02", description: "studios", category: "Revenue", amount: 7, status: "Completed", type: "credit" });
+
+  // Profile edits go to the active business only
+  await t.mutation(api.auth.updateUser, { sessionToken: tok, updates: { location: "Accra", businessName: "Studios" } });
+  const list = await t.query(api.businesses.list, { sessionToken: tok });
+  expect(list.map((b: any) => b.name).sort()).toEqual(["FTK", "Studios"]);
+  expect(list.find((b: any) => b.name === "Studios")!.parentId).toBe(ftkId);
+
+  // Switch back
+  await t.mutation(api.businesses.switchTo, { sessionToken: tok, businessId: ftkId });
+  const txs = await t.query(api.transactions.getTransactions, { sessionToken: tok });
+  expect(txs.map((x: any) => x.description)).toEqual(["ftk"]);
+  expect(((await t.query(api.auth.me, { sessionToken: tok })) as any).location).toBe("Lagos");
+
+  // No loops in the tree
+  await expect(t.mutation(api.businesses.update, { sessionToken: tok, businessId: ftkId, parentId: studios })).rejects.toThrow(/under itself/);
+
+  // Staff belong to one business and can't switch or create
+  await t.mutation(api.staff.addStaffMemberDirect, { sessionToken: tok, email: "v@x.com", firstName: "V", lastName: "W" });
+  const staff = await t.query(api.staff.getStaff, { sessionToken: tok });
+  expect(staff.length).toBe(1);
+  await t.mutation(api.businesses.switchTo, { sessionToken: tok, businessId: studios });
+  expect((await t.query(api.staff.getStaff, { sessionToken: tok })).length).toBe(0);
+
+  // Another owner can't switch to or nest under these businesses
+  vi.advanceTimersByTime(60000);
+  const other = await signUp(t, "other@x.com", "Other");
+  await expect(t.mutation(api.businesses.switchTo, { sessionToken: other, businessId: ftkId })).rejects.toThrow(/not found/);
+  await expect(t.mutation(api.businesses.create, { sessionToken: other, name: "Sneaky", parentId: ftkId })).rejects.toThrow(/not found/);
+});
+
+test("accounts from before multi-business support are migrated on first open", async () => {
+  vi.useFakeTimers();
+  const t = convexTest(schema, modules);
+  // An old owner, with data and a staff member, and no business record
+  const { ownerId } = await t.run(async (ctx: any) => {
+    const ownerId = await ctx.db.insert("users", { email: "old@x.com", firstName: "O", lastName: "D", businessName: "Old Co", location: "Abuja", userType: "main", createdAt: 1, updatedAt: 1 });
+    await ctx.db.insert("transactions", { userId: ownerId, date: "2026-01-01", description: "legacy", category: "Revenue", amount: 1, status: "Completed", type: "credit", createdAt: 1, updatedAt: 1 });
+    await ctx.db.insert("users", { email: "oldstaff@x.com", firstName: "S", lastName: "T", userType: "staff", mainUserId: ownerId, accessLevel: "Viewer", invitationStatus: "accepted", createdAt: 1, updatedAt: 1 });
+    return { ownerId };
+  });
+  const tok = await t.run(async (ctx: any) => {
+    const { createSession } = await import("./lib/session");
+    return await createSession(ctx, ownerId);
+  });
+  const before: any = await t.query(api.auth.me, { sessionToken: tok });
+  expect(before.needsBusinessSetup).toBe(true);
+  await expect(t.query(api.transactions.getTransactions, { sessionToken: tok })).rejects.toThrow(/being set up/);
+
+  await t.mutation(api.businesses.ensureDefault, { sessionToken: tok });
+  const after: any = await t.query(api.auth.me, { sessionToken: tok });
+  expect(after.needsBusinessSetup).toBe(false);
+  expect(after.businessName).toBe("Old Co");
+  expect(after.location).toBe("Abuja");
+  expect((await t.query(api.transactions.getTransactions, { sessionToken: tok })).map((x: any) => x.description)).toEqual(["legacy"]);
+  expect((await t.query(api.staff.getStaff, { sessionToken: tok })).length).toBe(1);
+  // Running it again changes nothing
+  expect((await t.mutation(api.businesses.ensureDefault, { sessionToken: tok })).migrated).toBe(false);
+});

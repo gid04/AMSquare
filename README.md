@@ -15,6 +15,6 @@ View your app in AI Studio: https://ai.studio/apps/drive/19gtFZPrDBCQCg8VWMyReL3
 
 1. Install dependencies:
    `npm install`
-2. Set the `GEMINI_API_KEY` in [.env.local](.env.local) to your Gemini API key
+2. The financial agent runs on Claude through `api/agent.ts`; set `amsquare_api_key` (or `ANTHROPIC_API_KEY`) in the Vercel project, never in the browser build
 3. Run the app:
    `npm run dev`
