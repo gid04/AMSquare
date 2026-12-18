@@ -1,6 +1,6 @@
 import { v } from "convex/values";
 import { mutation, query } from "./_generated/server";
-import { EDITORS, assertOwned, ownership, pickAllowed, requireMember, requireRole } from "./lib/session";
+import { EDITORS, assertOwned, ownership, pickAllowed, requireMember, requireRole, assertNotSynced } from "./lib/session";
 
 const SERVICE_FIELDS = ["type", "name", "description", "price", "frequency", "status", "plans"] as const;
 
@@ -52,7 +52,8 @@ export const updateService = mutation({
     handler: async (ctx, args) => {
         const m = await requireMember(ctx, args.sessionToken);
         requireRole(m, EDITORS);
-        assertOwned(await ctx.db.get(args.serviceId), m.business, "Product or service");
+        const service = assertOwned(await ctx.db.get(args.serviceId), m.business, "Product or service");
+        assertNotSynced(service);
         await ctx.db.patch(args.serviceId, {
             ...pickAllowed(args.updates ?? {}, SERVICE_FIELDS),
             updatedAt: Date.now(),
@@ -67,7 +68,7 @@ export const deleteService = mutation({
     handler: async (ctx, args) => {
         const m = await requireMember(ctx, args.sessionToken);
         requireRole(m, EDITORS);
-        assertOwned(await ctx.db.get(args.serviceId), m.business, "Product or service");
+        assertNotSynced(assertOwned(await ctx.db.get(args.serviceId), m.business, "Product or service"));
         await ctx.db.delete(args.serviceId);
         return { success: true };
     },

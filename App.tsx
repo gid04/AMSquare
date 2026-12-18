@@ -1,12 +1,15 @@
 
 import React, { useState, useEffect } from 'react';
 import { Analytics } from "@vercel/analytics/react"
-import { useQuery, useMutation } from 'convex/react';
+import { useQuery, useMutation, useAction } from 'convex/react';
 import { api } from './convex/_generated/api';
 import { clearSessionToken, getSessionToken, setSessionToken } from './utils/session';
 import { OnboardingFlow } from './components/onboarding/OnboardingFlow';
 import { AuthenticatedLayout } from './components/AuthenticatedLayout';
 import { UserData, View } from './types';
+import { FROM_KONTAR_KEY } from './components/KontarPanel';
+
+const KONTAR_CALLBACK_KEY = 'amsquare_kontar_callback';
 
 const App: React.FC = () => {
   // The session token is the only thing the browser keeps. The server resolves who you are from it.
@@ -110,9 +113,48 @@ const App: React.FC = () => {
     }
   }, []);
 
+  // Connect with Kontar. "?from=kontar" comes from Kontar's Enterprise upgrade; "?kontar=callback"
+  // is Kontar sending the user back after they approved. The callback is kept until a session exists.
+  const finishKontar = useAction(api.kontar.finishConnect);
+  const [kontarMessage, setKontarMessage] = useState('');
+  useEffect(() => {
+    const params = new URLSearchParams(window.location.search);
+    if (params.get('from') === 'kontar') {
+      try { sessionStorage.setItem(FROM_KONTAR_KEY, '1'); } catch { /* private mode */ }
+    }
+    if (params.get('kontar') === 'callback' && params.get('code') && params.get('state')) {
+      try { sessionStorage.setItem(KONTAR_CALLBACK_KEY, JSON.stringify({ code: params.get('code'), state: params.get('state') })); } catch { /* private mode */ }
+    }
+    if (params.has('from') || params.has('kontar')) {
+      ['from', 'kontar', 'code', 'state', 'error'].forEach((k) => params.delete(k));
+      const qs = params.toString();
+      window.history.replaceState(null, '', window.location.pathname + (qs ? `?${qs}` : ''));
+    }
+  }, []);
+  useEffect(() => {
+    if (!sessionToken || !userData || userData.needsBusinessSetup) return;
+    let pending: { code: string; state: string } | null = null;
+    try { pending = JSON.parse(sessionStorage.getItem(KONTAR_CALLBACK_KEY) || 'null'); } catch { pending = null; }
+    if (!pending) return;
+    try { sessionStorage.removeItem(KONTAR_CALLBACK_KEY); } catch { /* private mode */ }
+    setKontarMessage('Connecting your Kontar business…');
+    finishKontar({ sessionToken, code: pending.code, state: pending.state })
+      .then((r) => {
+        try { sessionStorage.removeItem(FROM_KONTAR_KEY); } catch { /* private mode */ }
+        setKontarMessage(`${r.name || 'Your Kontar business'} is connected.`);
+        setTimeout(() => setKontarMessage(''), 5000);
+      })
+      .catch((err) => setKontarMessage(err?.message || 'Could not connect Kontar.'));
+  }, [sessionToken, !!userData, userData?.needsBusinessSetup]);
+
   return (
     <>
       <Analytics />
+      {kontarMessage && (
+        <div role="status" className="fixed bottom-4 left-1/2 -translate-x-1/2 z-[100] bg-black text-white text-sm px-4 py-2.5 rounded-xl shadow-xl" onClick={() => setKontarMessage('')}>
+          {kontarMessage}
+        </div>
+      )}
       {isAuthenticated && userData?.needsBusinessSetup ? (
         <div className="flex h-screen items-center justify-center text-sm text-slate-500">
           {setupError || 'Loading your business…'}

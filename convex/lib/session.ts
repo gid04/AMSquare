@@ -153,6 +153,12 @@ export function assertOwned<T extends { businessId?: Id<"businesses"> }>(
     return doc;
 }
 
+// Records synced from Kontar are edited in Kontar; changing them here would be undone by the next sync.
+export function assertNotSynced<T extends { source?: string }>(doc: T): T {
+    if (doc.source === "kontar") throw new Error("This record is managed in Kontar. Edit it in the Kontar app.");
+    return doc;
+}
+
 // Fields every business record gets on insert. userId stays the owner for older code paths.
 export function ownership(business: Doc<"businesses">) {
     return { userId: business.ownerId, businessId: business._id };

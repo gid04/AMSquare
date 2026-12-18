@@ -1,6 +1,6 @@
 import { v } from "convex/values";
 import { mutation, query } from "./_generated/server";
-import { EDITORS, MANAGERS, assertOwned, ownership, requireMember, requireRole } from "./lib/session";
+import { EDITORS, MANAGERS, assertNotSynced, assertOwned, ownership, requireMember, requireRole } from "./lib/session";
 
 export const getTransactions = query({
     args: { sessionToken: v.string() },
@@ -56,7 +56,7 @@ export const deleteTransaction = mutation({
     handler: async (ctx, args) => {
         const m = await requireMember(ctx, args.sessionToken);
         requireRole(m, MANAGERS);
-        assertOwned(await ctx.db.get(args.transactionId), m.business, "Transaction");
+        assertNotSynced(assertOwned(await ctx.db.get(args.transactionId), m.business, "Transaction"));
         await ctx.db.delete(args.transactionId);
         return { success: true };
     },

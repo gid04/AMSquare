@@ -112,6 +112,12 @@ export default defineSchema({
     })),
     hasConnectedBank: v.optional(v.boolean()),
     staffResidencies: v.optional(v.array(v.string())),
+    // Connected Kontar business: its records are kept in sync from Kontar and edited there.
+    source: v.optional(v.literal("kontar")),
+    // Kontar's platform-wide figures, linked by the platform owner only (convex/kontar.ts).
+    kontarPlatformFeed: v.optional(v.boolean()),
+    // Vantar HQ already receives these figures straight from Kontar, so AMSquare must not report them again.
+    reportedToHqElsewhere: v.optional(v.boolean()),
     createdAt: v.number(),
     updatedAt: v.number(),
   })
@@ -150,12 +156,16 @@ export default defineSchema({
     }))),
 
     businessId: v.optional(v.id("businesses")),
+    // Rows synced from Kontar carry Kontar's id; they are edited in Kontar, not here.
+    source: v.optional(v.literal("kontar")),
+    externalId: v.optional(v.string()),
 
     createdAt: v.number(),
     updatedAt: v.number(),
   })
     .index("by_user", ["userId"])
     .index("by_business", ["businessId"])
+    .index("by_business_and_external", ["businessId", "externalId"])
     .index("by_user_and_status", ["userId", "status"]),
 
   // Discount codes
@@ -254,13 +264,72 @@ export default defineSchema({
     location: v.optional(v.string()),
 
     businessId: v.optional(v.id("businesses")),
+    source: v.optional(v.literal("kontar")),
+    externalId: v.optional(v.string()),
 
     createdAt: v.number(),
     updatedAt: v.number(),
   })
     .index("by_user", ["userId"])
     .index("by_user_and_date", ["userId", "date"])
-    .index("by_business_and_date", ["businessId", "date"]),
+    .index("by_business_and_date", ["businessId", "date"])
+    .index("by_business_and_external", ["businessId", "externalId"]),
+
+  // Clients of a business. Kontar's customers arrive here when a Kontar business is connected.
+  clients: defineTable({
+    userId: v.id("users"),
+    businessId: v.id("businesses"),
+    name: v.string(),
+    phone: v.optional(v.string()),
+    email: v.optional(v.string()),
+    platform: v.optional(v.string()),
+    source: v.optional(v.literal("kontar")),
+    externalId: v.optional(v.string()),
+    createdAt: v.number(),
+    updatedAt: v.number(),
+  })
+    .index("by_business", ["businessId"])
+    .index("by_business_and_external", ["businessId", "externalId"]),
+
+  // One row per AMSquare business connected to a Kontar business (Connect with Kontar).
+  // The Kontar token is stored encrypted with KONTAR_TOKEN_KEY and never leaves the server.
+  kontarConnections: defineTable({
+    ownerId: v.id("users"),
+    businessId: v.id("businesses"),
+    kontarConnectionId: v.string(),
+    kontarBusinessId: v.string(),
+    tokenCiphertext: v.string(),
+    status: v.union(v.literal("active"), v.literal("revoked")),
+    plan: v.optional(v.string()),
+    currency: v.optional(v.string()),
+    cursor: v.optional(v.string()),
+    lastSyncedAt: v.optional(v.number()),
+    lastError: v.optional(v.string()),
+    syncScheduledAt: v.optional(v.number()),
+    // Kontar's own analytics (week / month / year), as Kontar computes them.
+    analytics: v.optional(v.any()),
+    createdAt: v.number(),
+    updatedAt: v.number(),
+  })
+    .index("by_business", ["businessId"])
+    .index("by_kontar_connection", ["kontarConnectionId"])
+    .index("by_status", ["status"]),
+
+  // A Connect with Kontar request in flight: the state (hashed) and the PKCE verifier, valid 10 minutes.
+  kontarAuthRequests: defineTable({
+    ownerId: v.id("users"),
+    stateHash: v.string(),
+    verifier: v.string(),
+    expiresAt: v.number(),
+  }).index("by_state_hash", ["stateHash"]),
+
+  // Kontar's platform-wide figures for the platform owner's Kontar business (one row per business).
+  kontarPlatformFeeds: defineTable({
+    businessId: v.id("businesses"),
+    data: v.any(),
+    fetchedAt: v.number(),
+    lastError: v.optional(v.string()),
+  }).index("by_business", ["businessId"]),
 
   // Notifications
   notifications: defineTable({

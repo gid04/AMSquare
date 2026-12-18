@@ -337,7 +337,18 @@ export const deleteAccount = mutation({
                 .query("businesses")
                 .withIndex("by_owner", (q) => q.eq("ownerId", userId))
                 .collect();
-            for (const b of businesses) await ctx.db.delete(b._id);
+            for (const b of businesses) {
+                for (const table of ["clients", "kontarConnections", "kontarPlatformFeeds"] as const) {
+                    const rows = await ctx.db
+                        .query(table)
+                        .withIndex("by_business", (q) => q.eq("businessId", b._id))
+                        .collect();
+                    for (const row of rows) await ctx.db.delete(row._id);
+                }
+                await ctx.db.delete(b._id);
+            }
+            const pending = await ctx.db.query("kontarAuthRequests").collect();
+            for (const r of pending) if (r.ownerId === userId) await ctx.db.delete(r._id);
             // Staff accounts only exist inside this business.
             const staff = await ctx.db
                 .query("users")
