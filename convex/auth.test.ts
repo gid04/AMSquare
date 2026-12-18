@@ -183,3 +183,29 @@ test("an account stored with capitals in its email can still log in", async () =
   const v: any = await t.mutation(api.auth.verifyOTP, { email: "mixed.case@x.com", code });
   expect(v.ok).toBe(true);
 });
+
+test("the agent's business data comes only from the active business's records", async () => {
+  vi.useFakeTimers();
+  const t = convexTest(schema, modules);
+  const { ownerId } = await t.run(async (ctx: any) => {
+    const ownerId = await ctx.db.insert("users", { email: "ctx@x.com", firstName: "C", lastName: "X", userType: "main", emailVerified: true, createdAt: 1, updatedAt: 1 });
+    return { ownerId };
+  });
+  const tok = await t.run(async (ctx: any) => (await import("./lib/session")).createSession(ctx, ownerId));
+  await t.mutation(api.businesses.ensureDefault, { sessionToken: tok });
+  const empty: any = await t.query(api.insights.agentContext, { sessionToken: tok });
+  expect(empty.transactions.count).toBe(0);
+  expect(empty.transactions.revenue).toBe(0);
+  await t.mutation(api.transactions.createTransaction, { sessionToken: tok, date: "2026-12-01", description: "Sale", category: "Revenue", amount: 500, status: "Completed", type: "credit" });
+  await t.mutation(api.transactions.createTransaction, { sessionToken: tok, date: "2026-12-02", description: "Hosting", category: "Infrastructure", amount: 120, status: "Completed", type: "debit" });
+  const full: any = await t.query(api.insights.agentContext, { sessionToken: tok });
+  expect(full.transactions.revenue).toBe(500);
+  expect(full.transactions.expenses).toBe(120);
+  expect(full.transactions.net).toBe(380);
+  expect(full.transactions.topExpenseCategories[0].category).toBe("Infrastructure");
+  // A second business starts empty
+  await t.mutation(api.businesses.create, { sessionToken: tok, name: "Other" });
+  const other: any = await t.query(api.insights.agentContext, { sessionToken: tok });
+  expect(other.business.name).toBe("Other");
+  expect(other.transactions.count).toBe(0);
+});

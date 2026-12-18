@@ -13,59 +13,6 @@ interface AnalystViewProps {
 
 const STORAGE_KEY = 'amsquare_chat_history';
 
-// Helper to construct app-wide data context
-const getAppContext = (userData?: UserData, staffList?: ManagedUser[]) => {
-    if (!userData) return "No user data available.";
-    
-    // Simulate aggregating data from other views
-    const isFresh = userData.isFreshSignup;
-    const revenue = isFresh ? "$0" : "$1.8M";
-    const expenses = isFresh ? "$0" : "$1.0M";
-    const profit = isFresh ? "$0" : "$560k";
-    
-    // Build Team Context string
-    const teamContext = staffList?.map(m => `- ${m.name} (${m.role}) [Status: ${m.status}, Residency: ${m.residency}]`).join('\n') || "No staff data.";
-
-    return `
-    CURRENT USER: ${userData.firstName} ${userData.lastName} (${userData.email})
-    BUSINESS: ${userData.businessName}
-    NICHE: ${userData.niche}
-    LOCATION: ${userData.location}
-    LEGAL STRUCTURE: ${userData.legalStructure}
-    
-    FINANCIAL SNAPSHOT (Live):
-    - Total Revenue (YTD): ${revenue}
-    - Total Expenses (YTD): ${expenses}
-    - Net Profit: ${profit}
-    
-    KPI ENFORCEMENT FRAMEWORK STATUS (MOCK DATA):
-    1. SURVIVAL LAYER: Score 72%
-       - Cash Runway: 142 Days (Warning). Action: Hiring locked.
-       - Net Burn: -$12.5k/mo (Safe).
-       - Cash Conversion Cycle: 45 Days (Warning).
-    2. ECONOMIC REALITY: Score 88%
-       - Gross Margin: 71% (Safe).
-       - Operating Leverage: 1.4x (Safe).
-    3. REGULATORY: Score 65%
-       - Tax Exposure: 8% (Warning). Action: Dividends locked.
-       - Compliance Coverage: 90%. Action: Expansion blocked.
-    4. CAPITAL: Score 92% (Safe)
-    5. SCALE READINESS: 45/100 (CRITICAL). Action: Fundraising features locked.
-
-    RECENT TRANSACTIONS (Mock):
-    - AWS Infrastructure: -$2,450 (Infrastructure)
-    - Stripe Payout: +$15,420 (Revenue)
-    - WeWork Rent: -$4,500 (Operations)
-    - Q3 Tax Provision: -$12,000 (Tax)
-    
-    TEAM ROSTER:
-    ${teamContext}
-    
-    REGULATIONS:
-    - Active Frameworks based on location: GDPR (if EU), CCPA/SOX (if USA).
-    `;
-};
-
 // Internal component for rich text rendering
 const MessageContent = ({ text, isUser }: { text: string, isUser?: boolean }) => {
     // Basic Markdown Parser for Tables, Headers, Bold, and Lists
@@ -228,7 +175,8 @@ export const AnalystView: React.FC<AnalystViewProps> = ({ onAddRule, userData, s
     const saved = localStorage.getItem(STORAGE_KEY);
     if (saved) {
         try {
-            const parsed = JSON.parse(saved);
+            // Drop the demo conversations older versions seeded into the history.
+            const parsed = (JSON.parse(saved) as ChatSession[]).filter(s => !String(s.id).startsWith('mock'));
             setSessions(parsed);
             if (parsed.length > 0) {
                 loadSession(parsed[0]);
@@ -240,16 +188,7 @@ export const AnalystView: React.FC<AnalystViewProps> = ({ onAddRule, userData, s
             createNewSession();
         }
     } else {
-        if (!userData?.isFreshSignup) {
-             const mocks: ChatSession[] = [
-                { id: 'mock1', title: 'Monthly financial summary', preview: `Hey ${userData?.agentName || 'Ralph'}, I need a summary...`, updatedAt: Date.now(), messages: [], participants: [] },
-                { id: 'mock2', title: 'Tax Estimation', preview: 'What is my liability?', updatedAt: Date.now() - 100000, messages: [], participants: [] }
-             ];
-             setSessions(mocks);
-             createNewSession();
-        } else {
-            createNewSession();
-        }
+        createNewSession();
     }
   }, []); 
 
@@ -281,12 +220,10 @@ export const AnalystView: React.FC<AnalystViewProps> = ({ onAddRule, userData, s
 
   // Re-initialize Gemini Chat when switching sessions or user config changes
   useEffect(() => {
-    const appContext = getAppContext(userData, staffList);
     chatSession.current = createAnalystChat({
         name: userData?.agentName,
         personality: userData?.agentPersonality,
         model: userData?.agentModel,
-        context: appContext
     }); 
   }, [activeSessionId, userData, staffList]);
 
@@ -298,7 +235,7 @@ export const AnalystView: React.FC<AnalystViewProps> = ({ onAddRule, userData, s
         role: 'model',
         senderName: agentName,
         senderRole: 'CFO Agent',
-        text: `Hello, ${userData?.firstName || 'Gideon'}!\nI am ${agentName}, your acting Chief Financial Officer.\nI have access to your live dashboard, transactions, and team data.\n\nHow can I assist you today?`,
+        text: `Hello${userData?.firstName ? `, ${userData.firstName}` : ''}! I'm ${agentName}, your financial agent. I can see this business's transactions, invoices, services and team in AMSquare. What would you like to look at?`,
         timestamp: new Date()
       };
       
@@ -434,7 +371,6 @@ export const AnalystView: React.FC<AnalystViewProps> = ({ onAddRule, userData, s
     
     // Check for explicit financial actions that require approval
     const textLower = textToSend.toLowerCase();
-    const isFinancialAction = textLower.includes('invoice') || textLower.includes('report') || textLower.includes('pay') || textLower.includes('transfer');
     
     // Start Thinking Process
     setIsLoading(true);
@@ -446,96 +382,6 @@ export const AnalystView: React.FC<AnalystViewProps> = ({ onAddRule, userData, s
         setThinkingText(thoughts[Math.floor(Math.random() * thoughts.length)]);
     }, 2000);
 
-    // Hardcoded Rule Creation (Demo Feature)
-    if (onAddRule && (textLower.includes('create rule') || textLower.includes('automate'))) {
-        setTimeout(() => {
-            clearInterval(thinkingInterval);
-            const newRule: AutomationRule = {
-                id: Date.now(),
-                name: 'Agent Generated Rule ' + Math.floor(Math.random() * 100),
-                active: true,
-                condition: 'IF Revenue > $5000',
-                action: 'Save 10% to Reserves',
-                lastRun: 'Just now',
-                source: 'agent'
-            };
-            onAddRule(newRule);
-            
-            setMessages(prev => [...prev, {
-                id: Date.now().toString(),
-                role: 'model',
-                text: "I've created that automation rule for you. It's now active in your Automations tab.",
-                senderName: userData?.agentName || 'Ralph',
-                senderRole: 'CFO Agent',
-                timestamp: new Date()
-            }]);
-            setIsLoading(false);
-        }, 1500);
-        return; 
-    }
-
-    // Financial Action Interception (Invoice / Report)
-    if (isFinancialAction) {
-        setTimeout(async () => {
-            clearInterval(thinkingInterval);
-            // 1. Notify approval needed
-            setMessages(prev => [...prev, {
-                id: Date.now().toString(),
-                role: 'model',
-                senderName: 'System',
-                senderRole: 'Security Protocol',
-                text: "*Financial action detected. Requesting Admin approval...*",
-                timestamp: new Date()
-            }]);
-
-            // 2. Simulate delay
-            await new Promise(resolve => setTimeout(resolve, 2000));
-
-            // 3. Approval Granted
-            setMessages(prev => [...prev, {
-                id: Date.now().toString() + 'app',
-                role: 'model',
-                senderName: 'System',
-                senderRole: 'Security Protocol',
-                text: "*Approval Granted.*",
-                timestamp: new Date()
-            }]);
-
-            // 4. Generate Artifact
-            if (textLower.includes('invoice')) {
-                // Simulate invoice card
-                setMessages(prev => [...prev, {
-                    id: Date.now().toString() + 'inv',
-                    role: 'model',
-                    senderName: userData?.agentName || 'Ralph',
-                    senderRole: 'CFO Agent',
-                    text: `I have prepared the invoice as requested.`,
-                    timestamp: new Date()
-                }]);
-            } else if (textLower.includes('report')) {
-                 setMessages(prev => [...prev, {
-                    id: Date.now().toString() + 'rep',
-                    role: 'model',
-                    senderName: userData?.agentName || 'Ralph',
-                    senderRole: 'CFO Agent',
-                    text: `Here is the generated report based on current ledger data.`,
-                    timestamp: new Date()
-                }]);
-            } else {
-                 setMessages(prev => [...prev, {
-                    id: Date.now().toString() + 'fin',
-                    role: 'model',
-                    senderName: userData?.agentName || 'Ralph',
-                    senderRole: 'CFO Agent',
-                    text: `Financial action processed successfully.`,
-                    timestamp: new Date()
-                }]);
-            }
-            
-            setIsLoading(false);
-        }, 1000);
-        return;
-    }
 
     try {
       let messageContent: any = textToSend;
