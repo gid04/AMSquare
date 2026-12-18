@@ -1,6 +1,6 @@
 import React, { useState } from 'react';
 import { useAction, useMutation, useQuery } from 'convex/react';
-import { Activity, Link2, Loader2, Lock, RefreshCw, Unlink } from 'lucide-react';
+import { Activity, ChevronDown, Link2, Loader2, Lock, RefreshCw, Unlink } from 'lucide-react';
 import { api } from '../convex/_generated/api';
 import { getSessionToken } from '../utils/session';
 
@@ -40,8 +40,34 @@ const Tile: React.FC<{ label: string; value: React.ReactNode; note?: React.React
   </div>
 );
 
-// Amounts in one or more currencies, one per line, the largest first.
-const Money: React.FC<{ by?: Record<string, number> }> = ({ by }) => {
+type Fx = { rates: Record<string, number>; to: string } | null;
+
+// Converts an amount between currencies with USD-based rates; null when a rate is missing.
+const convert = (amount: number, from: string, fx: Fx): number | null => {
+  if (!fx) return null;
+  if (from === fx.to) return amount;
+  const a = fx.rates[from];
+  const b = fx.rates[fx.to];
+  return a > 0 && b > 0 ? (amount / a) * b : null;
+};
+
+// Sums amounts held in several currencies into the chosen one, or null if any can't be converted.
+const total = (by: Record<string, number> | undefined, fx: Fx): number | null => {
+  let sum = 0;
+  for (const [c, v] of Object.entries(by ?? {})) {
+    const x = convert(num(v), c, fx);
+    if (x === null) return null;
+    sum += x;
+  }
+  return sum;
+};
+
+const Code: React.FC<{ c: string }> = ({ c }) => <span className="text-sm font-semibold text-slate-400">{c}</span>;
+
+// Amounts in the chosen currency, or one line per currency when rates are not available.
+const Money: React.FC<{ by?: Record<string, number>; fx: Fx }> = ({ by, fx }) => {
+  const sum = total(by, fx);
+  if (sum !== null && fx) return <>{fmt(sum)} <Code c={fx.to} /></>;
   const entries = Object.entries(by ?? {})
     .map(([c, v]) => [c, num(v)] as const)
     .filter(([, v]) => v > 0)
@@ -50,11 +76,14 @@ const Money: React.FC<{ by?: Record<string, number> }> = ({ by }) => {
   return (
     <span className="flex flex-col leading-tight">
       {entries.map(([c, v]) => (
-        <span key={c} className="truncate">{fmt(v)} <span className="text-sm font-semibold text-slate-400">{c}</span></span>
+        <span key={c} className="truncate">{fmt(v)} <Code c={c} /></span>
       ))}
     </span>
   );
 };
+
+const CURRENCY_KEY = 'amsquare_kontar_feed_currency';
+const COMMON_CURRENCIES = ['XOF', 'XAF', 'NGN', 'GHS', 'KES', 'ZAR', 'MAD', 'USD', 'EUR', 'GBP'];
 
 const PLAN_COLORS: Record<string, string> = { Free: '#cbd5e1', Basic: '#94a3b8', Pro: '#50C913', Enterprise: '#0f172a' };
 
@@ -72,8 +101,27 @@ const PlatformFeedCard: React.FC<{
   const plans = feed?.plans ?? {};
   const support = feed?.support ?? {};
   const businesses = ['Free', 'Basic', 'Pro', 'Enterprise'].reduce((t, k) => t + num(plans[k]), 0);
-  const top: any[] = Array.isArray(feed?.top_merchants_30d) ? feed.top_merchants_30d.slice(0, 5) : [];
-  const topMax = Math.max(1, ...top.map((t) => num(t.sales_30d)));
+  const rates: Record<string, number> | undefined = feed?.fx?.rates;
+  const seen = Object.entries((feed?.activity?.gmv_30d ?? {}) as Record<string, number>).sort((a, z) => num(z[1]) - num(a[1])).map(([c]) => c);
+  const choices = rates ? [...new Set([...seen, ...COMMON_CURRENCIES])].filter((c) => rates[c] > 0) : [];
+  const [currency, setCurrency] = useState<string>(() => {
+    try { return localStorage.getItem(CURRENCY_KEY) || ''; } catch { return ''; }
+  });
+  const to = choices.includes(currency) ? currency : choices[0] ?? '';
+  const fx: Fx = rates && to ? { rates, to } : null;
+  const pick = (c: string) => {
+    setCurrency(c);
+    try { localStorage.setItem(CURRENCY_KEY, c); } catch { /* private mode */ }
+  };
+
+  const top = (Array.isArray(feed?.top_merchants_30d) ? feed.top_merchants_30d : [])
+    .map((t: any) => {
+      const converted = convert(num(t.sales_30d), t.currency, fx);
+      return { ...t, shown: converted ?? num(t.sales_30d), shownCurrency: converted === null ? t.currency : to };
+    })
+    .sort((a: any, z: any) => z.shown - a.shown)
+    .slice(0, 5);
+  const topMax = Math.max(1, ...top.map((t: any) => t.shown));
 
   return (
     <section className="bg-white rounded-2xl border border-slate-100 shadow-sm overflow-hidden">
@@ -94,6 +142,19 @@ const PlatformFeedCard: React.FC<{
               : 'Bring Kontar\u2019s platform-wide figures into this business.'}
           </p>
         </div>
+        {linked && choices.length > 0 && (
+          <label className="relative" title="Show amounts in this currency">
+            <span className="sr-only">Currency</span>
+            <select
+              value={to}
+              onChange={(e) => pick(e.target.value)}
+              className="appearance-none rounded-lg border border-slate-200 bg-white pl-3 pr-8 py-1.5 text-xs font-semibold text-slate-700 hover:border-slate-300 focus:outline-none focus:ring-2 focus:ring-slate-900/10"
+            >
+              {choices.map((c) => <option key={c} value={c}>{c}</option>)}
+            </select>
+            <ChevronDown className="pointer-events-none absolute right-2.5 top-1/2 -translate-y-1/2 w-3.5 h-3.5 text-slate-400" />
+          </label>
+        )}
         {linked ? (
           <button
             disabled={busy}
@@ -132,10 +193,10 @@ const PlatformFeedCard: React.FC<{
           </div>
 
           <div className="grid grid-cols-1 sm:grid-cols-3 gap-3">
-            <Tile label="Merchant sales, 30 days" value={<Money by={a.gmv_30d} />} />
+            <Tile label="Merchant sales, 30 days" value={<Money by={a.gmv_30d} fx={fx} />} note={fx && seen.some((c) => c !== to) ? `Converted from ${seen.join(", ")} at today\u2019s rates` : undefined} />
             <Tile label="Orders, 30 days" value={num(a.orders_30d).toLocaleString()} note={`${plural(num(a.orders_7d), 'order', 'orders')} this week`} />
             {feed.revenue ? (
-              <Tile label="Kontar revenue, 30 days" value={<Money by={feed.revenue.last_30d} />} />
+              <Tile label="Kontar revenue, 30 days" value={<Money by={feed.revenue.last_30d} fx={fx} />} />
             ) : (
               <Tile label="Kontar revenue, 30 days" value="Not tracked yet" note="Plan payments aren't recorded yet" muted />
             )}
@@ -169,17 +230,17 @@ const PlatformFeedCard: React.FC<{
               <p className="text-xs text-slate-400">No sales recorded in the last 30 days.</p>
             ) : (
               <ol className="divide-y divide-slate-100">
-                {top.map((t, i) => (
+                {top.map((t: any, i: number) => (
                   <li key={t.business_id} className="flex items-center gap-3 py-2.5">
                     <span className="w-6 h-6 rounded-lg bg-slate-100 text-[11px] font-bold text-slate-500 flex items-center justify-center shrink-0">{i + 1}</span>
                     <div className="flex-1 min-w-0">
                       <div className="flex items-baseline justify-between gap-3">
                         <span className="text-sm font-semibold text-slate-800 truncate">{t.name}</span>
-                        <span className="text-sm font-bold text-slate-900 whitespace-nowrap">{fmt(t.sales_30d, t.currency)}</span>
+                        <span className="text-sm font-bold text-slate-900 whitespace-nowrap">{fmt(t.shown, t.shownCurrency)}</span>
                       </div>
                       <div className="flex items-center gap-3 mt-1">
                         <div className="flex-1 h-1.5 rounded-full bg-slate-100 overflow-hidden">
-                          <div className="h-full rounded-full bg-[#50C913]" style={{ width: `${Math.max(4, (num(t.sales_30d) / topMax) * 100)}%` }} />
+                          <div className="h-full rounded-full bg-[#50C913]" style={{ width: `${Math.max(4, (t.shown / topMax) * 100)}%` }} />
                         </div>
                         <span className="text-[11px] text-slate-400 whitespace-nowrap">{plural(num(t.orders_30d), 'order', 'orders')}</span>
                       </div>

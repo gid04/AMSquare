@@ -473,6 +473,19 @@ export const storePlatformFeed = internalMutation({
     },
 });
 
+// Rates against USD from a free public source; null when it can't be reached (amounts then stay per currency).
+async function fetchRates(): Promise<{ base: string; rates: Record<string, number>; updatedAt: number } | null> {
+    try {
+        const res = await fetch("https://open.er-api.com/v6/latest/USD");
+        if (!res.ok) return null;
+        const body: any = await res.json();
+        if (body?.result !== "success" || typeof body.rates !== "object") return null;
+        return { base: "USD", rates: body.rates, updatedAt: (Number(body.time_last_update_unix) || 0) * 1000 || Date.now() };
+    } catch {
+        return null;
+    }
+}
+
 export const refreshPlatformFeed = internalAction({
     args: {},
     handler: async (ctx): Promise<{ refreshed: number }> => {
@@ -493,6 +506,9 @@ export const refreshPlatformFeed = internalAction({
             });
             if (!res.ok) throw new Error(`Kontar answered ${res.status}`);
             data = await res.json();
+            // Exchange rates, so the owner can see every amount in one currency of their choice.
+            const fx = await fetchRates();
+            if (fx && data && typeof data === "object") (data as any).fx = fx;
         } catch (err: any) {
             lastError = String(err?.message || err).slice(0, 200);
         }
