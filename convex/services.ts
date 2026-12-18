@@ -1,13 +1,18 @@
 import { v } from "convex/values";
 import { mutation, query } from "./_generated/server";
+import { assertOwned, businessIdOf, EDITORS, pickAllowed, requireRole, requireUser } from "./lib/session";
 
-// Get all services for a user
+const SERVICE_FIELDS = ["type", "name", "description", "price", "frequency", "status", "plans"] as const;
+
+// Get all products and services of the signed-in user's business
 export const getServices = query({
-    args: { userId: v.id("users") },
+    args: { sessionToken: v.string() },
     handler: async (ctx, args) => {
+        const user = await requireUser(ctx, args.sessionToken);
+        const businessId = businessIdOf(user);
         return await ctx.db
             .query("services")
-            .withIndex("by_user", (q) => q.eq("userId", args.userId))
+            .withIndex("by_user", (q) => q.eq("userId", businessId))
             .collect();
     },
 });
@@ -15,7 +20,7 @@ export const getServices = query({
 // Create a new service/product
 export const createService = mutation({
     args: {
-        userId: v.id("users"),
+        sessionToken: v.string(),
         type: v.union(v.literal("Service"), v.literal("Product")),
         name: v.string(),
         description: v.string(),
@@ -25,51 +30,58 @@ export const createService = mutation({
         plans: v.optional(v.any()),
     },
     handler: async (ctx, args) => {
-        const { userId, ...serviceData } = args;
-
-        const serviceId = await ctx.db.insert("services", {
-            userId,
+        const { sessionToken, ...serviceData } = args;
+        const user = await requireUser(ctx, sessionToken);
+        requireRole(user, EDITORS);
+        return await ctx.db.insert("services", {
             ...serviceData,
+            userId: businessIdOf(user),
             createdAt: Date.now(),
             updatedAt: Date.now(),
         });
-
-        return serviceId;
     },
 });
 
 // Update a service/product
 export const updateService = mutation({
     args: {
+        sessionToken: v.string(),
         serviceId: v.id("services"),
         updates: v.any(),
     },
     handler: async (ctx, args) => {
+        const user = await requireUser(ctx, args.sessionToken);
+        requireRole(user, EDITORS);
+        assertOwned(await ctx.db.get(args.serviceId), businessIdOf(user), "Product or service");
         await ctx.db.patch(args.serviceId, {
-            ...args.updates,
+            ...pickAllowed(args.updates ?? {}, SERVICE_FIELDS),
             updatedAt: Date.now(),
         });
-
         return { success: true };
     },
 });
 
 // Delete a service/product
 export const deleteService = mutation({
-    args: { serviceId: v.id("services") },
+    args: { sessionToken: v.string(), serviceId: v.id("services") },
     handler: async (ctx, args) => {
+        const user = await requireUser(ctx, args.sessionToken);
+        requireRole(user, EDITORS);
+        assertOwned(await ctx.db.get(args.serviceId), businessIdOf(user), "Product or service");
         await ctx.db.delete(args.serviceId);
         return { success: true };
     },
 });
 
-// Get all discounts for a user
+// Get all discounts of the signed-in user's business
 export const getDiscounts = query({
-    args: { userId: v.id("users") },
+    args: { sessionToken: v.string() },
     handler: async (ctx, args) => {
+        const user = await requireUser(ctx, args.sessionToken);
+        const businessId = businessIdOf(user);
         return await ctx.db
             .query("discounts")
-            .withIndex("by_user", (q) => q.eq("userId", args.userId))
+            .withIndex("by_user", (q) => q.eq("userId", businessId))
             .collect();
     },
 });
@@ -77,7 +89,7 @@ export const getDiscounts = query({
 // Create a discount code
 export const createDiscount = mutation({
     args: {
-        userId: v.id("users"),
+        sessionToken: v.string(),
         serviceId: v.optional(v.id("services")),
         name: v.string(),
         code: v.string(),
@@ -86,23 +98,29 @@ export const createDiscount = mutation({
         status: v.union(v.literal("Active"), v.literal("Expired")),
     },
     handler: async (ctx, args) => {
-        const { userId, ...discountData } = args;
-
-        const discountId = await ctx.db.insert("discounts", {
-            userId,
+        const { sessionToken, ...discountData } = args;
+        const user = await requireUser(ctx, sessionToken);
+        requireRole(user, EDITORS);
+        const businessId = businessIdOf(user);
+        if (discountData.serviceId) {
+            assertOwned(await ctx.db.get(discountData.serviceId), businessId, "Product or service");
+        }
+        return await ctx.db.insert("discounts", {
             ...discountData,
+            userId: businessId,
             createdAt: Date.now(),
             updatedAt: Date.now(),
         });
-
-        return discountId;
     },
 });
 
 // Delete a discount
 export const deleteDiscount = mutation({
-    args: { discountId: v.id("discounts") },
+    args: { sessionToken: v.string(), discountId: v.id("discounts") },
     handler: async (ctx, args) => {
+        const user = await requireUser(ctx, args.sessionToken);
+        requireRole(user, EDITORS);
+        assertOwned(await ctx.db.get(args.discountId), businessIdOf(user), "Discount");
         await ctx.db.delete(args.discountId);
         return { success: true };
     },

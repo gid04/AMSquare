@@ -3,6 +3,7 @@ import React, { useState, useMemo, useEffect } from 'react';
 import { ArrowUpRight, ArrowDownRight, Search, Filter, Download, MoreHorizontal, Calendar, Info, X, Repeat, CheckCircle2, AlertCircle, FileText, Building2, CreditCard, Eye, EyeOff, Plus, Lock, Shield, SlidersHorizontal, ChevronDown, Copy, Check, Receipt, Tag, Wallet, MapPin } from 'lucide-react';
 import { useMutation } from 'convex/react';
 import { api } from '../../convex/_generated/api';
+import { getSessionToken } from '../../utils/session';
 import { UserData, Transaction, Service, View, ManagedUser } from '../../types';
 
 interface TransactionsViewProps {
@@ -217,7 +218,7 @@ export const TransactionsView: React.FC<TransactionsViewProps> = ({ userData, tr
         // Automatically create debit transaction for the deposit
         if (newCardForm.deposit > 0 && userData?._id) {
             createTransaction({
-                userId: userData._id as any,
+                sessionToken: getSessionToken(),
                 date: new Date().toISOString().split('T')[0], // ISO Format YYYY-MM-DD
                 amount: -newCardForm.deposit,
                 description: `Card Funding: ${newCardForm.holder || 'New Card'}`,
@@ -284,7 +285,7 @@ export const TransactionsView: React.FC<TransactionsViewProps> = ({ userData, tr
         }
 
         createTransaction({
-            userId: userData?._id as any,
+            sessionToken: getSessionToken(),
             date: new Date(newTx.date!).toISOString().split('T')[0], // Store as YYYY-MM-DD
             amount: newTx.type === 'debit' ? -Math.abs(Number(newTx.amount)) : Math.abs(Number(newTx.amount)),
             description: desc,

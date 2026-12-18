@@ -1,19 +1,24 @@
 import { v } from "convex/values";
 import { mutation, query } from "./_generated/server";
+import { assertOwned, businessIdOf, MANAGERS, pickAllowed, requireRole, requireUser } from "./lib/session";
+
+const AUTOMATION_FIELDS = ["name", "description", "type", "isActive", "config"] as const;
 
 export const getAutomations = query({
-    args: { userId: v.id("users") },
+    args: { sessionToken: v.string() },
     handler: async (ctx, args) => {
+        const user = await requireUser(ctx, args.sessionToken);
+        const businessId = businessIdOf(user);
         return await ctx.db
             .query("automations")
-            .withIndex("by_user", (q) => q.eq("userId", args.userId))
+            .withIndex("by_user", (q) => q.eq("userId", businessId))
             .collect();
     },
 });
 
 export const createAutomation = mutation({
     args: {
-        userId: v.id("users"),
+        sessionToken: v.string(),
         name: v.string(),
         description: v.string(),
         type: v.string(),
@@ -21,8 +26,12 @@ export const createAutomation = mutation({
         config: v.any(),
     },
     handler: async (ctx, args) => {
+        const { sessionToken, ...data } = args;
+        const user = await requireUser(ctx, sessionToken);
+        requireRole(user, MANAGERS);
         return await ctx.db.insert("automations", {
-            ...args,
+            ...data,
+            userId: businessIdOf(user),
             createdAt: Date.now(),
             updatedAt: Date.now(),
         });
@@ -31,17 +40,16 @@ export const createAutomation = mutation({
 
 export const updateAutomation = mutation({
     args: {
+        sessionToken: v.string(),
         automationId: v.id("automations"),
-        userId: v.id("users"),
         updates: v.any(),
     },
     handler: async (ctx, args) => {
-        const existing = await ctx.db.get(args.automationId);
-        if (!existing || existing.userId !== args.userId) {
-            throw new Error("Automation not found or unauthorized");
-        }
+        const user = await requireUser(ctx, args.sessionToken);
+        requireRole(user, MANAGERS);
+        assertOwned(await ctx.db.get(args.automationId), businessIdOf(user), "Automation");
         await ctx.db.patch(args.automationId, {
-            ...args.updates,
+            ...pickAllowed(args.updates ?? {}, AUTOMATION_FIELDS),
             updatedAt: Date.now(),
         });
         return { success: true };
@@ -50,14 +58,13 @@ export const updateAutomation = mutation({
 
 export const deleteAutomation = mutation({
     args: {
+        sessionToken: v.string(),
         automationId: v.id("automations"),
-        userId: v.id("users"),
     },
     handler: async (ctx, args) => {
-        const existing = await ctx.db.get(args.automationId);
-        if (!existing || existing.userId !== args.userId) {
-            throw new Error("Automation not found or unauthorized");
-        }
+        const user = await requireUser(ctx, args.sessionToken);
+        requireRole(user, MANAGERS);
+        assertOwned(await ctx.db.get(args.automationId), businessIdOf(user), "Automation");
         await ctx.db.delete(args.automationId);
         return { success: true };
     },

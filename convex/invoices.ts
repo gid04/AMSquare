@@ -1,13 +1,21 @@
 import { v } from "convex/values";
 import { mutation, query } from "./_generated/server";
+import { assertOwned, businessIdOf, EDITORS, pickAllowed, requireRole, requireUser } from "./lib/session";
 
-// Get all invoices for a user
+const INVOICE_FIELDS = [
+    "title", "description", "clientName", "clientEmail", "serviceName", "quantity",
+    "unitPrice", "billingFrequency", "amount", "dueDate", "paymentLink", "status",
+] as const;
+
+// Get all invoices of the signed-in user's business
 export const getInvoices = query({
-    args: { userId: v.id("users") },
+    args: { sessionToken: v.string() },
     handler: async (ctx, args) => {
+        const user = await requireUser(ctx, args.sessionToken);
+        const businessId = businessIdOf(user);
         return await ctx.db
             .query("invoices")
-            .withIndex("by_user", (q) => q.eq("userId", args.userId))
+            .withIndex("by_user", (q) => q.eq("userId", businessId))
             .order("desc")
             .collect();
     },
@@ -16,7 +24,7 @@ export const getInvoices = query({
 // Create a new invoice
 export const createInvoice = mutation({
     args: {
-        userId: v.id("users"),
+        sessionToken: v.string(),
         invoiceNumber: v.string(),
         title: v.string(),
         description: v.string(),
@@ -33,31 +41,37 @@ export const createInvoice = mutation({
         status: v.union(v.literal("Draft"), v.literal("Sent"), v.literal("Paid")),
     },
     handler: async (ctx, args) => {
-        const { userId, ...invoiceData } = args;
-
-        const invoiceId = await ctx.db.insert("invoices", {
-            userId,
+        const { sessionToken, ...invoiceData } = args;
+        const user = await requireUser(ctx, sessionToken);
+        requireRole(user, EDITORS);
+        const businessId = businessIdOf(user);
+        if (invoiceData.serviceId) {
+            assertOwned(await ctx.db.get(invoiceData.serviceId), businessId, "Product or service");
+        }
+        return await ctx.db.insert("invoices", {
             ...invoiceData,
+            userId: businessId,
             createdAt: Date.now(),
             updatedAt: Date.now(),
         });
-
-        return invoiceId;
     },
 });
 
-// Update invoice status (e.g., mark as sent or paid)
+// Update an invoice (e.g., mark as sent or paid)
 export const updateInvoice = mutation({
     args: {
+        sessionToken: v.string(),
         invoiceId: v.id("invoices"),
         updates: v.any(),
     },
     handler: async (ctx, args) => {
+        const user = await requireUser(ctx, args.sessionToken);
+        requireRole(user, EDITORS);
+        assertOwned(await ctx.db.get(args.invoiceId), businessIdOf(user), "Invoice");
         await ctx.db.patch(args.invoiceId, {
-            ...args.updates,
+            ...pickAllowed(args.updates ?? {}, INVOICE_FIELDS),
             updatedAt: Date.now(),
         });
-
         return { success: true };
     },
 });
@@ -65,16 +79,19 @@ export const updateInvoice = mutation({
 // Mark invoice as sent via email
 export const markInvoiceSent = mutation({
     args: {
+        sessionToken: v.string(),
         invoiceId: v.id("invoices"),
     },
     handler: async (ctx, args) => {
+        const user = await requireUser(ctx, args.sessionToken);
+        requireRole(user, EDITORS);
+        assertOwned(await ctx.db.get(args.invoiceId), businessIdOf(user), "Invoice");
         await ctx.db.patch(args.invoiceId, {
             status: "Sent",
             sentViaEmail: true,
             sentAt: Date.now(),
             updatedAt: Date.now(),
         });
-
         return { success: true };
     },
 });

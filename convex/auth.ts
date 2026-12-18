@@ -1,32 +1,62 @@
 import { v } from "convex/values";
 import { mutation, query } from "./_generated/server";
-import { api } from "./_generated/api";
+import { internal } from "./_generated/api";
+import { Doc, Id } from "./_generated/dataModel";
+import { MutationCtx } from "./_generated/server";
+import {
+    accessLevelOf,
+    BUSINESS_FIELDS,
+    businessIdOf,
+    createSession,
+    findUserByEmail,
+    getSessionUser,
+    normalizeEmail,
+    pickAllowed,
+    publicUser,
+    randomInt,
+    requireUser,
+    selfEditableFor,
+    sha256Hex,
+} from "./lib/session";
 
-// Generate 6-digit OTP code
+const OTP_TTL_MS = 10 * 60 * 1000; // 10 minutes
+const OTP_MAX_ATTEMPTS = 5;
+const OTP_MIN_INTERVAL_MS = 20 * 1000; // matches the 30s resend cooldown in the UI
+
 function generateOTP(): string {
-    return Math.floor(100000 + Math.random() * 900000).toString();
+    return (100000 + randomInt(900000)).toString();
 }
 
-// Send OTP via email (placeholder - will integrate with Resend)
-async function sendOTPEmail(email: string, code: string) {
-    // TODO: Integrate with Resend API
-    console.log(`Sending OTP ${code} to ${email}`);
-    // For now, just log it - we'll implement email sending later
+// The code is stored hashed and bound to the account, so the database never holds a usable code.
+async function hashOTP(userId: Id<"users">, code: string) {
+    return await sha256Hex(`${userId}:${code}`);
 }
 
-// Request OTP for login/signup
+async function issueOTP(ctx: MutationCtx, user: Doc<"users">) {
+    if (user.otpRequestedAt && Date.now() - user.otpRequestedAt < OTP_MIN_INTERVAL_MS) {
+        throw new Error("Please wait a few seconds before asking for another code.");
+    }
+    const code = generateOTP();
+    await ctx.db.patch(user._id, {
+        otpCode: await hashOTP(user._id, code),
+        otpExpiry: Date.now() + OTP_TTL_MS,
+        otpAttempts: 0,
+        otpRequestedAt: Date.now(),
+        updatedAt: Date.now(),
+    });
+    await ctx.scheduler.runAfter(0, internal.actions.sendOTPEmail, {
+        email: user.email,
+        code,
+    });
+}
+
+// Request a login code by email
 export const requestOTP = mutation({
     args: {
         email: v.string(),
     },
     handler: async (ctx, args) => {
-        const { email } = args;
-
-        // Check if user exists
-        const existingUser = await ctx.db
-            .query("users")
-            .withIndex("by_email", (q) => q.eq("email", email))
-            .first();
+        const existingUser = await findUserByEmail(ctx, args.email);
 
         // No account for this email: do not create a placeholder user and do not
         // send a code. Creating one here left a nameless row behind that made
@@ -35,74 +65,91 @@ export const requestOTP = mutation({
         if (!existingUser) {
             return { success: false, isExistingUser: false };
         }
+        if (existingUser.userType === "staff" && existingUser.invitationStatus === "pending") {
+            throw new Error("Please accept your invitation from the email we sent you first.");
+        }
 
-        // Generate OTP
-        const otpCode = generateOTP();
-        const otpExpiry = Date.now() + 10 * 60 * 1000; // 10 minutes
-
-        await ctx.db.patch(existingUser._id, {
-            otpCode,
-            otpExpiry,
-            updatedAt: Date.now(),
-        });
-
-        // Send OTP email (Scheduled Action)
-        await ctx.scheduler.runAfter(0, api.actions.sendOTPEmail, {
-            email,
-            code: otpCode
-        });
-
-        // Log for dev environment fallback
-        console.log(`[OTP Generated] ${email}: ${otpCode}`);
-
+        await issueOTP(ctx, existingUser);
         return { success: true, isExistingUser: true };
     },
 });
 
-// Verify OTP and authenticate
+// Check the code and start a session. Returns a session token the browser keeps.
 export const verifyOTP = mutation({
     args: {
         email: v.string(),
         code: v.string(),
     },
     handler: async (ctx, args) => {
-        const { email, code } = args;
-
-        const user = await ctx.db
-            .query("users")
-            .withIndex("by_email", (q) => q.eq("email", email))
-            .first();
-
-        if (!user) {
-            throw new Error("User not found");
+        // Wrong or expired codes return { ok: false } instead of throwing: a thrown error
+        // rolls back the mutation, which would also roll back the attempt counter.
+        const user = await findUserByEmail(ctx, args.email);
+        const invalid = "Invalid or expired verification code.";
+        if (!user || !user.otpCode || !user.otpExpiry) {
+            return { ok: false as const, error: invalid };
         }
 
-        // Check if OTP is valid
-        if (user.otpCode !== code) {
-            throw new Error("Invalid OTP code");
+        if (user.otpExpiry < Date.now()) {
+            await ctx.db.patch(user._id, { otpCode: undefined, otpExpiry: undefined, otpAttempts: 0 });
+            return { ok: false as const, error: "This code has expired. Please ask for a new one." };
         }
 
-        if (!user.otpExpiry || user.otpExpiry < Date.now()) {
-            throw new Error("OTP code has expired");
+        const matches = (await hashOTP(user._id, args.code.trim())) === user.otpCode;
+        if (!matches) {
+            const attempts = (user.otpAttempts ?? 0) + 1;
+            if (attempts >= OTP_MAX_ATTEMPTS) {
+                // Too many guesses: kill the code so it cannot be brute-forced.
+                await ctx.db.patch(user._id, { otpCode: undefined, otpExpiry: undefined, otpAttempts: 0 });
+                return { ok: false as const, error: "Too many wrong codes. Please ask for a new one." };
+            }
+            await ctx.db.patch(user._id, { otpAttempts: attempts });
+            return { ok: false as const, error: invalid };
         }
 
-        // Clear OTP and update last login
+        const firstLogin = user.emailVerified === false;
         await ctx.db.patch(user._id, {
             otpCode: undefined,
             otpExpiry: undefined,
+            otpAttempts: 0,
+            emailVerified: true,
             lastLoginAt: Date.now(),
             updatedAt: Date.now(),
         });
 
+        if (firstLogin) {
+            await ctx.scheduler.runAfter(0, internal.actions.sendWelcomeEmail, {
+                email: user.email,
+                name: user.firstName,
+            });
+        }
+
+        const sessionToken = await createSession(ctx, user._id);
         return {
-            userId: user._id,
+            ok: true as const,
+            sessionToken,
             email: user.email,
-            isNewUser: !user.firstName || !user.lastName,
+            firstLogin,
         };
     },
 });
 
-// Complete signup with user details
+// Sign out: end this session on the server.
+export const signOut = mutation({
+    args: { sessionToken: v.string() },
+    handler: async (ctx, args) => {
+        if (args.sessionToken.length !== 64) return { success: true };
+        const tokenHash = await sha256Hex(args.sessionToken);
+        const session = await ctx.db
+            .query("sessions")
+            .withIndex("by_token_hash", (q) => q.eq("tokenHash", tokenHash))
+            .first();
+        if (session) await ctx.db.delete(session._id);
+        return { success: true };
+    },
+});
+
+// Create an owner account. The account stays unverified, with no session, until
+// the emailed code is entered through verifyOTP.
 export const completeSignup = mutation({
     args: {
         email: v.string(),
@@ -116,47 +163,17 @@ export const completeSignup = mutation({
         size: v.string(),
     },
     handler: async (ctx, args) => {
-        const { email, ...userData } = args;
-
-        const existingUser = await ctx.db
-            .query("users")
-            .withIndex("by_email", (q) => q.eq("email", email))
-            .first();
-
-        // Atomic Signup Check: If user exists and is NOT fresh, throw error
-        if (existingUser) {
-            if (!existingUser.isFreshSignup) {
-                throw new Error("User already exists. Please login.");
-            }
-            // If fresh, we update the existing record (rare case if partial signup existed)
-            await ctx.db.patch(existingUser._id, {
-                ...userData,
-                isFreshSignup: false,
-                hasConnectedBank: false,
-                completedRequirements: [],
-                theme: "light",
-                language: "English",
-                agentName: "Ralph",
-                agentPersonality: "Professional",
-                agentModel: "Flash",
-                billingAddress: userData.location,
-                primaryAddress: userData.location,
-                staffResidencies: [],
-                seenGuides: [],
-                updatedAt: Date.now(),
-            });
-            return { userId: existingUser._id };
+        const email = normalizeEmail(args.email);
+        const { email: _email, ...userData } = args;
+        if (!/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(email)) {
+            throw new Error("Please enter a valid email address.");
         }
 
-        // Create NEW user (Atomic)
-        const newUserId = await ctx.db.insert("users", {
-            email,
-            ...userData,
-            userType: "main",
+        const defaults = {
             isFreshSignup: false,
             hasConnectedBank: false,
             completedRequirements: [],
-            theme: "light",
+            theme: "light" as const,
             language: "English",
             agentName: "Ralph",
             agentPersonality: "Professional",
@@ -165,130 +182,162 @@ export const completeSignup = mutation({
             primaryAddress: userData.location,
             staffResidencies: [],
             seenGuides: [],
-            createdAt: Date.now(),
-            updatedAt: Date.now(),
-        });
+        };
 
-        // Send Welcome Email
-        await ctx.scheduler.runAfter(0, api.actions.sendWelcomeEmail, {
-            email,
-            name: userData.firstName
-        });
+        const existingUser = await findUserByEmail(ctx, email);
+        let userId: Id<"users">;
+        if (existingUser) {
+            // Only an account nobody has verified yet may be filled in again,
+            // so a typo or an abandoned signup doesn't lock the address.
+            if (existingUser.emailVerified !== false || existingUser.userType !== "main") {
+                throw new Error("An account already exists with this email. Please log in.");
+            }
+            await ctx.db.patch(existingUser._id, {
+                ...userData,
+                ...defaults,
+                updatedAt: Date.now(),
+            });
+            userId = existingUser._id;
+        } else {
+            userId = await ctx.db.insert("users", {
+                email,
+                ...userData,
+                ...defaults,
+                userType: "main",
+                emailVerified: false,
+                createdAt: Date.now(),
+                updatedAt: Date.now(),
+            });
+        }
 
-        return { userId: newUserId };
+        const user = (await ctx.db.get(userId))!;
+        await issueOTP(ctx, user);
+        return { needsVerification: true, email };
     },
 });
 
-// Get current user by email
-export const getUserByEmail = query({
-    args: { email: v.string() },
+// The signed-in user's profile. Staff also see their business's profile.
+export const me = query({
+    args: { sessionToken: v.string() },
     handler: async (ctx, args) => {
-        const user = await ctx.db
-            .query("users")
-            .withIndex("by_email", (q) => q.eq("email", args.email))
-            .first();
-
-        return user;
+        const user = await getSessionUser(ctx, args.sessionToken);
+        if (!user) return null;
+        const safe = publicUser(user);
+        if (user.userType === "staff" && user.mainUserId) {
+            const owner = await ctx.db.get(user.mainUserId);
+            if (owner) {
+                return {
+                    ...safe,
+                    businessName: owner.businessName,
+                    niche: owner.niche,
+                    location: owner.location,
+                    legalStructure: owner.legalStructure,
+                    operationRange: owner.operationRange,
+                    size: owner.size,
+                    funding: owner.funding,
+                    hasConnectedBank: owner.hasConnectedBank,
+                    staffResidencies: owner.staffResidencies,
+                };
+            }
+        }
+        return safe;
     },
 });
 
-// Get user by ID
-export const getUserById = query({
-    args: { userId: v.id("users") },
-    handler: async (ctx, args) => {
-        return await ctx.db.get(args.userId);
-    },
-});
-
-// Update user data
+// Update the signed-in user's own profile. Only safe fields are applied.
 export const updateUser = mutation({
     args: {
-        userId: v.id("users"),
-        updates: v.any(), // Flexible updates
+        sessionToken: v.string(),
+        updates: v.any(),
     },
     handler: async (ctx, args) => {
-        await ctx.db.patch(args.userId, {
-            ...args.updates,
-            updatedAt: Date.now(),
-        });
+        const user = await requireUser(ctx, args.sessionToken);
+        if (typeof args.updates !== "object" || args.updates === null) {
+            throw new Error("Invalid update.");
+        }
+        const allowed = pickAllowed(args.updates, selfEditableFor(user));
 
+        // An Admin staff member edits the business profile on the owner's account.
+        const own: Record<string, unknown> = {};
+        const business: Record<string, unknown> = {};
+        for (const [key, value] of Object.entries(allowed)) {
+            if (user.userType === "staff" && (BUSINESS_FIELDS.has(key) || key === "staffResidencies")) {
+                if (accessLevelOf(user) === "Admin" || key === "staffResidencies") business[key] = value;
+            } else {
+                own[key] = value;
+            }
+        }
+
+        if (Object.keys(own).length) {
+            await ctx.db.patch(user._id, { ...own, updatedAt: Date.now() });
+        }
+        if (Object.keys(business).length) {
+            await ctx.db.patch(businessIdOf(user), { ...business, updatedAt: Date.now() });
+        }
         return { success: true };
     },
 });
 
-// Delete user account
+// Delete the signed-in user's account. An owner's delete removes the whole business.
 export const deleteAccount = mutation({
     args: {
-        userId: v.id("users"),
+        sessionToken: v.string(),
     },
     handler: async (ctx, args) => {
-        // 1. Delete user record
-        await ctx.db.delete(args.userId);
+        const user = await requireUser(ctx, args.sessionToken);
+        const userId = user._id;
 
-        // 2. Cascade Delete: Delete all related data
-        // Transactions
-        const transactions = await ctx.db
-            .query("transactions")
-            .withIndex("by_user", (q) => q.eq("userId", args.userId))
-            .collect();
-        for (const t of transactions) await ctx.db.delete(t._id);
+        const deleteSessions = async (id: Id<"users">) => {
+            const sessions = await ctx.db
+                .query("sessions")
+                .withIndex("by_user", (q) => q.eq("userId", id))
+                .collect();
+            for (const s of sessions) await ctx.db.delete(s._id);
+        };
 
-        // Services
-        const services = await ctx.db
-            .query("services")
-            .withIndex("by_user", (q) => q.eq("userId", args.userId))
-            .collect();
-        for (const s of services) await ctx.db.delete(s._id);
-
-        // Invoices
-        const invoices = await ctx.db
-            .query("invoices")
-            .withIndex("by_user", (q) => q.eq("userId", args.userId))
-            .collect();
-        for (const i of invoices) await ctx.db.delete(i._id);
-
-        // Notifications
-        const notifications = await ctx.db
-            .query("notifications")
-            .withIndex("by_user", (q) => q.eq("userId", args.userId))
-            .collect();
-        for (const n of notifications) await ctx.db.delete(n._id);
-
-        // Automations
-        const automations = await ctx.db
-            .query("automations")
-            .withIndex("by_user", (q) => q.eq("userId", args.userId))
-            .collect();
-        for (const a of automations) await ctx.db.delete(a._id);
-
-        // Email Connections
-        const emailConnections = await ctx.db
+        // Email connections belong to each person.
+        const ownConnections = await ctx.db
             .query("emailConnections")
-            .withIndex("by_user", (q) => q.eq("userId", args.userId))
+            .withIndex("by_user", (q) => q.eq("userId", userId))
             .collect();
-        for (const e of emailConnections) await ctx.db.delete(e._id);
+        for (const e of ownConnections) await ctx.db.delete(e._id);
 
-        // Discounts
-        const discounts = await ctx.db
-            .query("discounts")
-            .withIndex("by_user", (q) => q.eq("userId", args.userId))
-            .collect();
-        for (const d of discounts) await ctx.db.delete(d._id);
+        if (user.userType === "main") {
+            for (const table of ["transactions", "services", "invoices", "notifications", "automations", "discounts"] as const) {
+                const rows = await ctx.db
+                    .query(table)
+                    .withIndex("by_user", (q) => q.eq("userId", userId))
+                    .collect();
+                for (const row of rows) await ctx.db.delete(row._id);
+            }
+            // Staff accounts only exist inside this business.
+            const staff = await ctx.db
+                .query("users")
+                .withIndex("by_main_user", (q) => q.eq("mainUserId", userId))
+                .collect();
+            for (const s of staff) {
+                await deleteSessions(s._id);
+                const conns = await ctx.db
+                    .query("emailConnections")
+                    .withIndex("by_user", (q) => q.eq("userId", s._id))
+                    .collect();
+                for (const c of conns) await ctx.db.delete(c._id);
+                await ctx.db.delete(s._id);
+            }
+        }
 
-
+        await deleteSessions(userId);
+        await ctx.db.delete(userId);
         return { success: true };
     },
 });
 
-// Check if email exists (used for real-time validation)
+// Check if an email has an account (used for real-time validation on the login and signup forms)
 export const checkEmail = query({
     args: { email: v.string() },
     handler: async (ctx, args) => {
-        const user = await ctx.db
-            .query("users")
-            .withIndex("by_email", (q) => q.eq("email", args.email))
-            .first();
-
-        return { isExistingUser: !!user };
+        const user = await findUserByEmail(ctx, args.email);
+        // An unverified signup does not block signing up again with the same address.
+        return { isExistingUser: !!user && user.emailVerified !== false };
     },
 });

@@ -2,6 +2,7 @@
 import React, { useState, useMemo, useEffect } from 'react';
 import { useQuery, useMutation } from 'convex/react';
 import { api } from '../../convex/_generated/api';
+import { getSessionToken } from '../../utils/session';
 import { Mail, Inbox, Bell, CheckCircle2, AlertCircle, Share2, Sparkles, X, ChevronRight, FileText, Send, Paperclip, Search, Plus, MoreHorizontal, Trash2, MailOpen, Eye, ArrowDownUp, Calendar, PieChart, ArrowRight, Plug } from 'lucide-react';
 import { UserData, Notification, View } from '../../types';
 
@@ -41,8 +42,8 @@ export const NotificationsView: React.FC<NotificationsViewProps> = ({ userData, 
     const [activeActionMenu, setActiveActionMenu] = useState<string | null>(null);
 
     // Convex Email Connections
-    const gmailConnection = useQuery(api.emails.getEmailConnection, userData?._id ? { userId: userData._id as any, provider: 'gmail' } : 'skip');
-    const outlookConnection = useQuery(api.emails.getEmailConnection, userData?._id ? { userId: userData._id as any, provider: 'outlook' } : 'skip');
+    const gmailConnection = useQuery(api.emails.getEmailConnection, userData?._id ? { sessionToken: getSessionToken(), provider: 'gmail' } : 'skip');
+    const outlookConnection = useQuery(api.emails.getEmailConnection, userData?._id ? { sessionToken: getSessionToken(), provider: 'outlook' } : 'skip');
     const saveConnection = useMutation(api.emails.saveEmailConnection);
     const markAsRead = useMutation(api.notifications.markAsRead);
     const markAllAsRead = useMutation(api.notifications.markAllAsRead);
@@ -139,7 +140,7 @@ export const NotificationsView: React.FC<NotificationsViewProps> = ({ userData, 
             await new Promise(resolve => setTimeout(resolve, 1500));
 
             await saveConnection({
-                userId: userData._id as any,
+                sessionToken: getSessionToken(),
                 provider: app,
                 email: `${userData.firstName.toLowerCase()}@${app === 'gmail' ? 'gmail.com' : 'outlook.com'}`,
                 accessToken: 'mock_token_' + Math.random().toString(36).substring(7),
@@ -210,12 +211,12 @@ export const NotificationsView: React.FC<NotificationsViewProps> = ({ userData, 
     };
 
     const handleMarkNotificationRead = async (id: string) => {
-        await markAsRead({ notificationId: id as any });
+        await markAsRead({ sessionToken: getSessionToken(), notificationId: id as any });
     };
 
     const handleMarkAllRead = async () => {
         if (userData?._id) {
-            await markAllAsRead({ userId: userData._id as any });
+            await markAllAsRead({ sessionToken: getSessionToken() });
         }
     };
 

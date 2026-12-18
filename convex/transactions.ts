@@ -1,12 +1,15 @@
 import { v } from "convex/values";
 import { mutation, query } from "./_generated/server";
+import { assertOwned, businessIdOf, EDITORS, MANAGERS, requireRole, requireUser } from "./lib/session";
 
 export const getTransactions = query({
-    args: { userId: v.id("users") },
+    args: { sessionToken: v.string() },
     handler: async (ctx, args) => {
+        const user = await requireUser(ctx, args.sessionToken);
+        const businessId = businessIdOf(user);
         return await ctx.db
             .query("transactions")
-            .withIndex("by_user_and_date", (q) => q.eq("userId", args.userId))
+            .withIndex("by_user_and_date", (q) => q.eq("userId", businessId))
             .order("desc")
             .collect();
     },
@@ -14,7 +17,7 @@ export const getTransactions = query({
 
 export const createTransaction = mutation({
     args: {
-        userId: v.id("users"),
+        sessionToken: v.string(),
         date: v.string(),
         description: v.string(),
         category: v.string(),
@@ -29,25 +32,31 @@ export const createTransaction = mutation({
         location: v.optional(v.string()),
     },
     handler: async (ctx, args) => {
-        const transactionId = await ctx.db.insert("transactions", {
-            ...args,
+        const { sessionToken, ...data } = args;
+        const user = await requireUser(ctx, sessionToken);
+        requireRole(user, EDITORS);
+        const businessId = businessIdOf(user);
+        if (data.serviceId) {
+            assertOwned(await ctx.db.get(data.serviceId), businessId, "Product or service");
+        }
+        return await ctx.db.insert("transactions", {
+            ...data,
+            userId: businessId,
             createdAt: Date.now(),
             updatedAt: Date.now(),
         });
-        return transactionId;
     },
 });
 
 export const deleteTransaction = mutation({
     args: {
+        sessionToken: v.string(),
         transactionId: v.id("transactions"),
-        userId: v.id("users"),
     },
     handler: async (ctx, args) => {
-        const tx = await ctx.db.get(args.transactionId);
-        if (!tx || tx.userId !== args.userId) {
-            throw new Error("Transaction not found or unauthorized");
-        }
+        const user = await requireUser(ctx, args.sessionToken);
+        requireRole(user, MANAGERS);
+        assertOwned(await ctx.db.get(args.transactionId), businessIdOf(user), "Transaction");
         await ctx.db.delete(args.transactionId);
         return { success: true };
     },

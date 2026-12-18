@@ -4,6 +4,7 @@ import { UserData } from '../../types';
 import { Settings, Image, Globe, Lock, Bell, ChevronRight, Check, Shield, Smartphone, Mail, CreditCard, ArrowLeft, DollarSign, Clock, ChevronDown, Link2, Code, Webhook, Key, Copy, Plus, Trash2, RefreshCw, CheckCircle2, XCircle, AlertCircle, Eye, EyeOff, X, Palette, User, Zap, Briefcase, MapPin, FileText, Building2, Wallet, Share2, ArrowRight } from 'lucide-react';
 import { useMutation } from 'convex/react';
 import { api } from '../../convex/_generated/api';
+import { getSessionToken } from '../../utils/session';
 
 interface SettingsViewProps {
     userData?: UserData;
@@ -108,7 +109,7 @@ export const SettingsView: React.FC<SettingsViewProps> = ({
         if (!userData?._id) return;
         setIsDeleting(true);
         try {
-            await deleteAccount({ userId: userData._id as any });
+            await deleteAccount({ sessionToken: getSessionToken() });
             window.location.reload();
         } catch (error) {
             console.error("Failed to delete account:", error);

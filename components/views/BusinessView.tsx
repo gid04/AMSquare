@@ -2,6 +2,7 @@ import React, { useState, useEffect, useMemo } from 'react';
 import { Package, Tag, Plus, Edit2, DollarSign, Percent, FileText, QrCode, X, Send, Download, Copy, Trash2, ChevronDown, Clock, Calendar, Hash, Smartphone, CreditCard, Box, Briefcase, Activity, AlertTriangle, ShieldCheck, TrendingUp, Lock, Zap, ClipboardList, Check, ArrowRight, History, Loader2, Share2, Wallet, Users, Ban } from 'lucide-react';
 import { useQuery, useMutation } from 'convex/react';
 import { api } from '../../convex/_generated/api';
+import { getSessionToken } from '../../utils/session';
 import { UserData, Service, Plan, View, Transaction, ManagedUser, FundingDetails } from '../../types';
 
 interface BusinessViewProps {
@@ -86,9 +87,9 @@ const CONTINENTS_AND_COUNTRIES = [
 
 export const BusinessView: React.FC<BusinessViewProps> = ({ userData, onUpdateUserData, onNavigate, transactions = [], onAddTransaction, staff = [], onAskAgent, hasPermission, services, setServices }) => {
     // Convex Queries
-    const dbServices = useQuery(api.services.getServices, userData?._id ? { userId: userData._id as any } : 'skip');
-    const discounts = useQuery(api.services.getDiscounts, userData?._id ? { userId: userData._id as any } : 'skip') || [];
-    const invoiceHistory = useQuery(api.invoices.getInvoices, userData?._id ? { userId: userData._id as any } : 'skip') || [];
+    const dbServices = useQuery(api.services.getServices, userData?._id ? { sessionToken: getSessionToken() } : 'skip');
+    const discounts = useQuery(api.services.getDiscounts, userData?._id ? { sessionToken: getSessionToken() } : 'skip') || [];
+    const invoiceHistory = useQuery(api.invoices.getInvoices, userData?._id ? { sessionToken: getSessionToken() } : 'skip') || [];
 
     // Sync Services to Parent
     useEffect(() => {
@@ -518,14 +519,14 @@ export const BusinessView: React.FC<BusinessViewProps> = ({ userData, onUpdateUs
             if (editingServiceId) {
                 // Update Existing
                 const { type, name, description, price, frequency, plans, status } = itemForm;
-                await updateServiceMutation({
+                await updateServiceMutation({ sessionToken: getSessionToken(), 
                     serviceId: editingServiceId as any,
                     updates: { type, name, description, price, frequency, plans, status }
                 });
             } else {
                 // Create New
                 await createService({
-                    userId: userData._id as any,
+                    sessionToken: getSessionToken(),
                     type: itemForm.type!,
                     name: itemForm.name!,
                     description: itemForm.description || '',
@@ -560,7 +561,7 @@ export const BusinessView: React.FC<BusinessViewProps> = ({ userData, onUpdateUs
 
     const handleDeleteItem = async (id: string) => {
         try {
-            await deleteServiceMutation({ serviceId: id as any });
+            await deleteServiceMutation({ sessionToken: getSessionToken(), serviceId: id as any });
         } catch (err) {
             console.error("Failed to delete service:", err);
         }
@@ -603,7 +604,7 @@ export const BusinessView: React.FC<BusinessViewProps> = ({ userData, onUpdateUs
         setIsLoading(true);
         try {
             await createDiscount({
-                userId: userData._id as any,
+                sessionToken: getSessionToken(),
                 name: newDiscount.name!,
                 code: newDiscount.code!.toUpperCase(),
                 value: Number(newDiscount.value),
@@ -621,7 +622,7 @@ export const BusinessView: React.FC<BusinessViewProps> = ({ userData, onUpdateUs
 
     const handleDeleteDiscount = async (id: string) => {
         try {
-            await deleteDiscountMutation({ discountId: id as any });
+            await deleteDiscountMutation({ sessionToken: getSessionToken(), discountId: id as any });
         } catch (err) {
             console.error("Failed to delete discount:", err);
         }
@@ -730,7 +731,7 @@ export const BusinessView: React.FC<BusinessViewProps> = ({ userData, onUpdateUs
         try {
             // 1. Save to Convex
             const invId = await createInvoice({
-                userId: userData._id as any,
+                sessionToken: getSessionToken(),
                 invoiceNumber: generatedInvoice.id,
                 title: generatedInvoice.title,
                 description: generatedInvoice.description || '',
@@ -748,7 +749,7 @@ export const BusinessView: React.FC<BusinessViewProps> = ({ userData, onUpdateUs
             });
 
             // 2. Mark as sent (tracking)
-            await markInvoiceSent({ invoiceId: invId as any });
+            await markInvoiceSent({ sessionToken: getSessionToken(), invoiceId: invId as any });
 
             // 3. Add as transaction
             const newTx: Transaction = {

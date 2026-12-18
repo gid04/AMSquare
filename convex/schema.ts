@@ -72,6 +72,10 @@ export default defineSchema({
     // Authentication
     otpCode: v.optional(v.string()),
     otpExpiry: v.optional(v.number()),
+    otpAttempts: v.optional(v.number()),
+    otpRequestedAt: v.optional(v.number()),
+    // false until the owner proves they control the email; undefined on older accounts
+    emailVerified: v.optional(v.boolean()),
     lastLoginAt: v.optional(v.number()),
 
     // Timestamps
@@ -81,6 +85,16 @@ export default defineSchema({
     .index("by_email", ["email"])
     .index("by_main_user", ["mainUserId"])
     .index("by_invitation_token", ["invitationToken"]),
+
+  // Login sessions. Only a SHA-256 hash of the token is stored.
+  sessions: defineTable({
+    tokenHash: v.string(),
+    userId: v.id("users"),
+    expiresAt: v.number(),
+    createdAt: v.number(),
+  })
+    .index("by_token_hash", ["tokenHash"])
+    .index("by_user", ["userId"]),
 
   // Products and Services
   services: defineTable({
