@@ -3,8 +3,6 @@ import { mutation, query } from "./_generated/server";
 import { internal } from "./_generated/api";
 import {
     ADMINS,
-    accessLevelOf,
-    businessIdOf,
     findUserByEmail,
     MANAGERS,
     normalizeEmail,
@@ -13,7 +11,7 @@ import {
     randomHex,
     randomInt,
     requireRole,
-    requireUser,
+    requireMember,
 } from "./lib/session";
 
 const accessLevel = v.union(
@@ -50,12 +48,13 @@ function generateAMSID(): string {
 export const getStaff = query({
     args: { sessionToken: v.string() },
     handler: async (ctx, args) => {
-        const user = await requireUser(ctx, args.sessionToken);
-        const businessId = businessIdOf(user);
-        const seesPay = MANAGERS.includes(accessLevelOf(user));
+        const m = await requireMember(ctx, args.sessionToken);
+        const user = m.user;
+        const businessId = m.business._id;
+        const seesPay = MANAGERS.includes(m.role);
         const staff = await ctx.db
             .query("users")
-            .withIndex("by_main_user", (q) => q.eq("mainUserId", businessId))
+            .withIndex("by_business", (q) => q.eq("businessId", businessId))
             .collect();
         return staff.map((s) => {
             const safe = publicUser(s);
@@ -81,9 +80,9 @@ export const inviteStaffMember = mutation({
     },
     handler: async (ctx, args) => {
         const { sessionToken, email: rawEmail, ...staffData } = args;
-        const user = await requireUser(ctx, sessionToken);
-        requireRole(user, ADMINS);
-        const mainUserId = businessIdOf(user);
+        const m = await requireMember(ctx, sessionToken);
+        const user = m.user;
+        requireRole(m, ADMINS);
         const email = normalizeEmail(rawEmail);
 
         if (await findUserByEmail(ctx, email)) {
@@ -95,7 +94,8 @@ export const inviteStaffMember = mutation({
             email,
             ...staffData,
             userType: "staff",
-            mainUserId,
+            mainUserId: m.business.ownerId,
+            businessId: m.business._id,
             invitationStatus: "pending",
             invitationToken,
             invitedAt: Date.now(),
@@ -127,12 +127,13 @@ export const validateInvitation = query({
             return { valid: false };
         }
 
-        const mainUser = await ctx.db.get(staff.mainUserId!);
+        const mainUser = staff.mainUserId ? await ctx.db.get(staff.mainUserId) : null;
+        const business = staff.businessId ? await ctx.db.get(staff.businessId) : null;
 
         return {
             valid: true,
             email: staff.email,
-            businessName: mainUser?.businessName,
+            businessName: business?.name ?? mainUser?.businessName,
             inviterName: mainUser ? `${mainUser.firstName} ${mainUser.lastName}` : "Admin",
             role: staff.accessLevel,
         };
@@ -180,11 +181,12 @@ export const updateStaffMember = mutation({
         updates: v.any(),
     },
     handler: async (ctx, args) => {
-        const user = await requireUser(ctx, args.sessionToken);
-        requireRole(user, ADMINS);
+        const m = await requireMember(ctx, args.sessionToken);
+        const user = m.user;
+        requireRole(m, ADMINS);
         const staff = await ctx.db.get(args.staffId);
 
-        if (!staff || staff.userType !== "staff" || staff.mainUserId !== businessIdOf(user)) {
+        if (!staff || staff.userType !== "staff" || staff.businessId !== m.business._id) {
             throw new Error("Staff member not found");
         }
 
@@ -217,11 +219,12 @@ export const deleteStaffMember = mutation({
         staffId: v.id("users"),
     },
     handler: async (ctx, args) => {
-        const user = await requireUser(ctx, args.sessionToken);
-        requireRole(user, ADMINS);
+        const m = await requireMember(ctx, args.sessionToken);
+        const user = m.user;
+        requireRole(m, ADMINS);
         const staff = await ctx.db.get(args.staffId);
 
-        if (!staff || staff.userType !== "staff" || staff.mainUserId !== businessIdOf(user)) {
+        if (!staff || staff.userType !== "staff" || staff.businessId !== m.business._id) {
             throw new Error("Staff member not found");
         }
 
@@ -252,8 +255,9 @@ export const addStaffMemberDirect = mutation({
     },
     handler: async (ctx, args) => {
         const { sessionToken, email: rawEmail, ...staffData } = args;
-        const user = await requireUser(ctx, sessionToken);
-        requireRole(user, ADMINS);
+        const m = await requireMember(ctx, sessionToken);
+        const user = m.user;
+        requireRole(m, ADMINS);
         const email = normalizeEmail(rawEmail);
 
         if (await findUserByEmail(ctx, email)) {
@@ -264,7 +268,8 @@ export const addStaffMemberDirect = mutation({
             email,
             ...staffData,
             userType: "staff",
-            mainUserId: businessIdOf(user),
+            mainUserId: m.business.ownerId,
+            businessId: m.business._id,
             accessLevel: "Viewer",
             invitationStatus: "accepted",
             joinedDate: new Date().toISOString(),

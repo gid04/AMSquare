@@ -1,6 +1,6 @@
 import { v } from "convex/values";
 import { mutation, query } from "./_generated/server";
-import { assertOwned, businessIdOf, EDITORS, pickAllowed, requireRole, requireUser } from "./lib/session";
+import { EDITORS, assertOwned, ownership, pickAllowed, requireMember, requireRole } from "./lib/session";
 
 const INVOICE_FIELDS = [
     "title", "description", "clientName", "clientEmail", "serviceName", "quantity",
@@ -11,11 +11,11 @@ const INVOICE_FIELDS = [
 export const getInvoices = query({
     args: { sessionToken: v.string() },
     handler: async (ctx, args) => {
-        const user = await requireUser(ctx, args.sessionToken);
-        const businessId = businessIdOf(user);
+        const m = await requireMember(ctx, args.sessionToken);
+        const businessId = m.business._id;
         return await ctx.db
             .query("invoices")
-            .withIndex("by_user", (q) => q.eq("userId", businessId))
+            .withIndex("by_business", (q) => q.eq("businessId", businessId))
             .order("desc")
             .collect();
     },
@@ -42,15 +42,15 @@ export const createInvoice = mutation({
     },
     handler: async (ctx, args) => {
         const { sessionToken, ...invoiceData } = args;
-        const user = await requireUser(ctx, sessionToken);
-        requireRole(user, EDITORS);
-        const businessId = businessIdOf(user);
+        const m = await requireMember(ctx, sessionToken);
+        requireRole(m, EDITORS);
+        const businessId = m.business._id;
         if (invoiceData.serviceId) {
-            assertOwned(await ctx.db.get(invoiceData.serviceId), businessId, "Product or service");
+            assertOwned(await ctx.db.get(invoiceData.serviceId), m.business, "Product or service");
         }
         return await ctx.db.insert("invoices", {
             ...invoiceData,
-            userId: businessId,
+            ...ownership(m.business),
             createdAt: Date.now(),
             updatedAt: Date.now(),
         });
@@ -65,9 +65,9 @@ export const updateInvoice = mutation({
         updates: v.any(),
     },
     handler: async (ctx, args) => {
-        const user = await requireUser(ctx, args.sessionToken);
-        requireRole(user, EDITORS);
-        assertOwned(await ctx.db.get(args.invoiceId), businessIdOf(user), "Invoice");
+        const m = await requireMember(ctx, args.sessionToken);
+        requireRole(m, EDITORS);
+        assertOwned(await ctx.db.get(args.invoiceId), m.business, "Invoice");
         await ctx.db.patch(args.invoiceId, {
             ...pickAllowed(args.updates ?? {}, INVOICE_FIELDS),
             updatedAt: Date.now(),
@@ -83,9 +83,9 @@ export const markInvoiceSent = mutation({
         invoiceId: v.id("invoices"),
     },
     handler: async (ctx, args) => {
-        const user = await requireUser(ctx, args.sessionToken);
-        requireRole(user, EDITORS);
-        assertOwned(await ctx.db.get(args.invoiceId), businessIdOf(user), "Invoice");
+        const m = await requireMember(ctx, args.sessionToken);
+        requireRole(m, EDITORS);
+        assertOwned(await ctx.db.get(args.invoiceId), m.business, "Invoice");
         await ctx.db.patch(args.invoiceId, {
             status: "Sent",
             sentViaEmail: true,

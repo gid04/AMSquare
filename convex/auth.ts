@@ -5,8 +5,8 @@ import { Doc, Id } from "./_generated/dataModel";
 import { MutationCtx } from "./_generated/server";
 import {
     accessLevelOf,
+    activeBusinessOf,
     BUSINESS_FIELDS,
-    businessIdOf,
     createSession,
     findUserByEmail,
     getSessionUser,
@@ -17,6 +17,7 @@ import {
     requireUser,
     selfEditableFor,
     sha256Hex,
+    toBusinessPatch,
 } from "./lib/session";
 
 const OTP_TTL_MS = 10 * 60 * 1000; // 10 minutes
@@ -210,6 +211,28 @@ export const completeSignup = mutation({
             });
         }
 
+        // The business profile lives on its own record so one login can hold several businesses.
+        const profile = {
+            name: userData.businessName.trim() || `${userData.firstName}'s business`,
+            kind: "Business",
+            niche: userData.niche,
+            location: userData.location,
+            legalStructure: userData.legalStructure,
+            operationRange: userData.operationRange,
+            size: userData.size,
+            hasConnectedBank: false,
+            staffResidencies: [],
+            updatedAt: Date.now(),
+        };
+        const existingBusiness = await ctx.db
+            .query("businesses")
+            .withIndex("by_owner", (q) => q.eq("ownerId", userId))
+            .first();
+        const businessId = existingBusiness
+            ? (await ctx.db.patch(existingBusiness._id, profile), existingBusiness._id)
+            : await ctx.db.insert("businesses", { ...profile, ownerId: userId, createdAt: Date.now() });
+        await ctx.db.patch(userId, { activeBusinessId: businessId });
+
         const user = (await ctx.db.get(userId))!;
         await issueOTP(ctx, user);
         return { needsVerification: true, email };
@@ -223,24 +246,25 @@ export const me = query({
         const user = await getSessionUser(ctx, args.sessionToken);
         if (!user) return null;
         const safe = publicUser(user);
-        if (user.userType === "staff" && user.mainUserId) {
-            const owner = await ctx.db.get(user.mainUserId);
-            if (owner) {
-                return {
-                    ...safe,
-                    businessName: owner.businessName,
-                    niche: owner.niche,
-                    location: owner.location,
-                    legalStructure: owner.legalStructure,
-                    operationRange: owner.operationRange,
-                    size: owner.size,
-                    funding: owner.funding,
-                    hasConnectedBank: owner.hasConnectedBank,
-                    staffResidencies: owner.staffResidencies,
-                };
-            }
-        }
-        return safe;
+        const business = await activeBusinessOf(ctx, user);
+        // Accounts from before multi-business support: the app calls businesses.ensureDefault.
+        if (!business) return { ...safe, needsBusinessSetup: true as const };
+        // The UI reads the active business's profile from the user object.
+        return {
+            ...safe,
+            needsBusinessSetup: false as const,
+            activeBusinessId: business._id,
+            businessName: business.name,
+            businessKind: business.kind ?? "Business",
+            niche: business.niche,
+            location: business.location,
+            legalStructure: business.legalStructure,
+            operationRange: business.operationRange,
+            size: business.size,
+            funding: business.funding,
+            hasConnectedBank: business.hasConnectedBank,
+            staffResidencies: business.staffResidencies,
+        };
     },
 });
 
@@ -257,22 +281,20 @@ export const updateUser = mutation({
         }
         const allowed = pickAllowed(args.updates, selfEditableFor(user));
 
-        // An Admin staff member edits the business profile on the owner's account.
+        // Business profile fields go to the active business; the rest to the person.
         const own: Record<string, unknown> = {};
-        const business: Record<string, unknown> = {};
         for (const [key, value] of Object.entries(allowed)) {
-            if (user.userType === "staff" && (BUSINESS_FIELDS.has(key) || key === "staffResidencies")) {
-                if (accessLevelOf(user) === "Admin" || key === "staffResidencies") business[key] = value;
-            } else {
-                own[key] = value;
-            }
+            if (!BUSINESS_FIELDS.has(key)) own[key] = value;
         }
+        const businessPatch = toBusinessPatch(allowed);
 
         if (Object.keys(own).length) {
             await ctx.db.patch(user._id, { ...own, updatedAt: Date.now() });
         }
-        if (Object.keys(business).length) {
-            await ctx.db.patch(businessIdOf(user), { ...business, updatedAt: Date.now() });
+        if (Object.keys(businessPatch).length) {
+            const business = await activeBusinessOf(ctx, user);
+            if (!business) throw new Error("Your business is still being set up. Please reload the page.");
+            await ctx.db.patch(business._id, { ...businessPatch, updatedAt: Date.now() });
         }
         return { success: true };
     },
@@ -303,13 +325,19 @@ export const deleteAccount = mutation({
         for (const e of ownConnections) await ctx.db.delete(e._id);
 
         if (user.userType === "main") {
-            for (const table of ["transactions", "services", "invoices", "notifications", "automations", "discounts"] as const) {
+            const tables = ["transactions", "services", "invoices", "notifications", "automations", "discounts"] as const;
+            for (const table of tables) {
                 const rows = await ctx.db
                     .query(table)
                     .withIndex("by_user", (q) => q.eq("userId", userId))
                     .collect();
                 for (const row of rows) await ctx.db.delete(row._id);
             }
+            const businesses = await ctx.db
+                .query("businesses")
+                .withIndex("by_owner", (q) => q.eq("ownerId", userId))
+                .collect();
+            for (const b of businesses) await ctx.db.delete(b._id);
             // Staff accounts only exist inside this business.
             const staff = await ctx.db
                 .query("users")

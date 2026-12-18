@@ -1,6 +1,7 @@
 
 import React from 'react';
 import { View } from '../types';
+import { BusinessSwitcher } from './BusinessSwitcher';
 import { LayoutGrid, Scale, Users, Share2, FileText, Repeat, Layers, Settings, Headphones, ChevronRight, Diamond, Briefcase, Inbox, ChevronLeft } from 'lucide-react';
 
 interface SidebarProps {
@@ -11,6 +12,7 @@ interface SidebarProps {
   isCollapsed: boolean;
   toggleCollapse: () => void;
   businessName?: string;
+  canManageBusinesses?: boolean;
   hasBusinessAlert?: boolean;
   hasRegulationsAlert?: boolean;
   userName?: string;
@@ -36,6 +38,7 @@ export const Sidebar: React.FC<SidebarProps> = ({
   isCollapsed,
   toggleCollapse,
   businessName,
+  canManageBusinesses = false,
   hasBusinessAlert,
   hasRegulationsAlert,
   userName,
@@ -96,8 +99,8 @@ export const Sidebar: React.FC<SidebarProps> = ({
             <Diamond className="w-5 h-5 text-black fill-black" />
           </div>
           {!isCollapsed && (
-            <div className="flex flex-col animate-fade-in overflow-hidden whitespace-nowrap">
-              <span className="font-bold text-white tracking-wider text-lg uppercase truncate max-w-[150px]">{businessName || 'AMSQUARE'}</span>
+            <div className="flex flex-col animate-fade-in whitespace-nowrap min-w-0">
+              <BusinessSwitcher businessName={businessName} canManage={canManageBusinesses} />
             </div>
           )}
         </div>

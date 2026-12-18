@@ -1,15 +1,15 @@
 import { v } from "convex/values";
 import { mutation, query } from "./_generated/server";
-import { assertOwned, businessIdOf, EDITORS, MANAGERS, requireRole, requireUser } from "./lib/session";
+import { EDITORS, MANAGERS, assertOwned, ownership, requireMember, requireRole } from "./lib/session";
 
 export const getTransactions = query({
     args: { sessionToken: v.string() },
     handler: async (ctx, args) => {
-        const user = await requireUser(ctx, args.sessionToken);
-        const businessId = businessIdOf(user);
+        const m = await requireMember(ctx, args.sessionToken);
+        const businessId = m.business._id;
         return await ctx.db
             .query("transactions")
-            .withIndex("by_user_and_date", (q) => q.eq("userId", businessId))
+            .withIndex("by_business_and_date", (q) => q.eq("businessId", businessId))
             .order("desc")
             .collect();
     },
@@ -33,15 +33,15 @@ export const createTransaction = mutation({
     },
     handler: async (ctx, args) => {
         const { sessionToken, ...data } = args;
-        const user = await requireUser(ctx, sessionToken);
-        requireRole(user, EDITORS);
-        const businessId = businessIdOf(user);
+        const m = await requireMember(ctx, sessionToken);
+        requireRole(m, EDITORS);
+        const businessId = m.business._id;
         if (data.serviceId) {
-            assertOwned(await ctx.db.get(data.serviceId), businessId, "Product or service");
+            assertOwned(await ctx.db.get(data.serviceId), m.business, "Product or service");
         }
         return await ctx.db.insert("transactions", {
             ...data,
-            userId: businessId,
+            ...ownership(m.business),
             createdAt: Date.now(),
             updatedAt: Date.now(),
         });
@@ -54,9 +54,9 @@ export const deleteTransaction = mutation({
         transactionId: v.id("transactions"),
     },
     handler: async (ctx, args) => {
-        const user = await requireUser(ctx, args.sessionToken);
-        requireRole(user, MANAGERS);
-        assertOwned(await ctx.db.get(args.transactionId), businessIdOf(user), "Transaction");
+        const m = await requireMember(ctx, args.sessionToken);
+        requireRole(m, MANAGERS);
+        assertOwned(await ctx.db.get(args.transactionId), m.business, "Transaction");
         await ctx.db.delete(args.transactionId);
         return { success: true };
     },
