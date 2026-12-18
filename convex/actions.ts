@@ -22,8 +22,9 @@ export const sendOTPEmail = internalAction({
         const resendApiKey = process.env.RESEND_API_KEY;
 
         if (!resendApiKey) {
-            console.warn("RESEND_API_KEY is not set. Skipping email sending.");
-            console.log(`[DEV MODE] OTP for ${args.email}: ${args.code}`);
+            console.error("RESEND_API_KEY is not set on this Convex deployment, so the login code was not emailed.");
+            // Codes are secrets: only print them where explicitly allowed (tests, local dev).
+            if (process.env.AMSQUARE_LOG_CODES === "1") console.log(`[DEV MODE] OTP for ${args.email}: ${args.code}`);
             return { success: false, error: "Missing API Key" };
         }
 
@@ -115,7 +116,8 @@ export const sendInvitationEmail = internalAction({
         const resendApiKey = process.env.RESEND_API_KEY;
 
         if (!resendApiKey) {
-            console.log(`[DEV MODE] Invite to ${args.email} from ${args.inviterName} Token: ${args.token}`);
+            console.error("RESEND_API_KEY is not set on this Convex deployment, so the invitation was not emailed.");
+            if (process.env.AMSQUARE_LOG_CODES === "1") console.log(`[DEV MODE] Invite to ${args.email} from ${args.inviterName} Token: ${args.token}`);
             return { success: false, error: "Missing API Key" };
         }
 

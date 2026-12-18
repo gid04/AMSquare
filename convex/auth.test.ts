@@ -5,6 +5,8 @@ import { expect, test, vi } from "vitest";
 import { api } from "./_generated/api";
 import schema from "./schema";
 const modules = import.meta.glob("./**/*.ts");
+// The email actions print codes only when this is set; tests read the code from that line.
+process.env.AMSQUARE_LOG_CODES = "1";
 
 test("signup, verify, data isolation", async () => {
   vi.useFakeTimers();
