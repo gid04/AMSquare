@@ -5,6 +5,8 @@ import { expect, test, vi } from "vitest";
 import { api } from "./_generated/api";
 import schema from "./schema";
 const modules = import.meta.glob("./**/*.ts");
+// The email actions print codes only when this is set; tests read the code from that line.
+process.env.AMSQUARE_LOG_CODES = "1";
 
 test("signup, verify, data isolation", async () => {
   vi.useFakeTimers();
@@ -160,4 +162,24 @@ test("accounts from before multi-business support are migrated on first open", a
   expect((await t.query(api.staff.getStaff, { sessionToken: tok })).length).toBe(1);
   // Running it again changes nothing
   expect((await t.mutation(api.businesses.ensureDefault, { sessionToken: tok })).migrated).toBe(false);
+});
+
+test("an account stored with capitals in its email can still log in", async () => {
+  vi.useFakeTimers();
+  const t = convexTest(schema, modules);
+  await t.run(async (ctx: any) => {
+    await ctx.db.insert("users", { email: "Mixed.Case@X.com", firstName: "M", lastName: "C", userType: "main", emailVerified: true, createdAt: 1, updatedAt: 1 });
+  });
+  for (const typed of ["mixed.case@x.com", "MIXED.CASE@X.COM ", "Mixed.Case@X.com"]) {
+    expect((await t.query(api.auth.checkEmail, { email: typed })).isExistingUser).toBe(true);
+  }
+  const logs: string[] = [];
+  const orig = console.log; console.log = (...a: any[]) => { logs.push(a.join(" ")); };
+  const r = await t.mutation(api.auth.requestOTP, { email: "mixed.case@x.com" });
+  expect(r.isExistingUser).toBe(true);
+  await t.finishAllScheduledFunctions(vi.runAllTimers);
+  console.log = orig;
+  const code = logs.join("\n").match(/OTP for Mixed.Case@X.com: (\d{6})/)![1];
+  const v: any = await t.mutation(api.auth.verifyOTP, { email: "mixed.case@x.com", code });
+  expect(v.ok).toBe(true);
 });

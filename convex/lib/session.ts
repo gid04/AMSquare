@@ -44,11 +44,19 @@ export async function findUserByEmail(ctx: QueryCtx, email: string) {
         .first();
     if (exact) return exact;
     const normalized = normalizeEmail(email);
-    if (normalized === email) return null;
-    return await ctx.db
-        .query("users")
-        .withIndex("by_email", (q) => q.eq("email", normalized))
-        .first();
+    if (normalized !== email) {
+        const lower = await ctx.db
+            .query("users")
+            .withIndex("by_email", (q) => q.eq("email", normalized))
+            .first();
+        if (lower) return lower;
+    }
+    // Accounts created before emails were lowercased can be stored with capitals
+    // ("Name@Gmail.com"), so an exact lookup misses them when typed differently.
+    for await (const user of ctx.db.query("users")) {
+        if (normalizeEmail(user.email) === normalized) return user;
+    }
+    return null;
 }
 
 export async function createSession(ctx: MutationCtx, userId: Id<"users">): Promise<string> {
