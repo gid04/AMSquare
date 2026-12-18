@@ -2,6 +2,7 @@
 import React, { useState, useEffect, useRef } from 'react';
 import { useMutation } from 'convex/react';
 import { api } from '../../convex/_generated/api';
+import { getSessionToken } from '../../utils/session';
 import { User, UserData, ManagedUser } from '../../types';
 import { MoreHorizontal, Mail, Phone, Search, Plus, Shield, Filter, X, Calendar, UserPlus, Check, Trash2, Ban, RefreshCw, Edit2, Send, Globe, ChevronDown, DollarSign, Clock, Hash } from 'lucide-react';
 
@@ -115,7 +116,7 @@ export const TeamView: React.FC<TeamViewProps> = ({ userData, onUpdateUserData, 
 
             if (editingUserId) {
                 // Update Existing
-                await updateStaff({
+                await updateStaff({ sessionToken: getSessionToken(), 
                     staffId: editingUserId as any,
                     updates: {
                         firstName,
@@ -132,7 +133,7 @@ export const TeamView: React.FC<TeamViewProps> = ({ userData, onUpdateUserData, 
                 // Create New - If admin level, use invite flow, if viewer use direct
                 if (newStaff.accessLevel === 'Viewer') {
                     await addStaffDirect({
-                        mainUserId: userData._id as any,
+                        sessionToken: getSessionToken(),
                         email: newStaff.email,
                         firstName,
                         lastName,
@@ -140,7 +141,7 @@ export const TeamView: React.FC<TeamViewProps> = ({ userData, onUpdateUserData, 
                     });
                 } else {
                     await inviteStaff({
-                        mainUserId: userData._id as any,
+                        sessionToken: getSessionToken(),
                         email: newStaff.email,
                         firstName,
                         lastName,
@@ -176,7 +177,7 @@ export const TeamView: React.FC<TeamViewProps> = ({ userData, onUpdateUserData, 
         try {
             await deleteStaff({
                 staffId: id as any,
-                mainUserId: userData._id as any
+                sessionToken: getSessionToken()
             });
             setActiveMenuId(null);
         } catch (err) {

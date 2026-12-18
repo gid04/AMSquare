@@ -3,57 +3,56 @@ import React, { useState, useEffect } from 'react';
 import { Analytics } from "@vercel/analytics/react"
 import { useQuery, useMutation } from 'convex/react';
 import { api } from './convex/_generated/api';
+import { clearSessionToken, getSessionToken, setSessionToken } from './utils/session';
 import { OnboardingFlow } from './components/onboarding/OnboardingFlow';
 import { AuthenticatedLayout } from './components/AuthenticatedLayout';
 import { UserData, View } from './types';
 
 const App: React.FC = () => {
-  const [isAuthenticated, setIsAuthenticated] = useState(false);
-  const [currentUserEmail, setCurrentUserEmail] = useState<string>('');
+  // The session token is the only thing the browser keeps. The server resolves who you are from it.
+  const [sessionToken, setSessionTokenState] = useState<string>(() => getSessionToken());
+  const isAuthenticated = !!sessionToken;
 
-  // Query user data from Convex
   const userData = useQuery(
-    api.auth.getUserByEmail,
-    currentUserEmail ? { email: currentUserEmail } : 'skip'
+    api.auth.me,
+    sessionToken ? { sessionToken } : 'skip'
   );
 
   const updateUser = useMutation(api.auth.updateUser);
+  const signOut = useMutation(api.auth.signOut);
 
-  // Check for existing session in localStorage (temporary until full Convex auth)
+  // Drop the old email-only "session" from before server sessions existed.
   useEffect(() => {
-    const savedEmail = localStorage.getItem('amsquare_user_email');
-    if (savedEmail) {
-      setCurrentUserEmail(savedEmail);
-      setIsAuthenticated(true);
-    }
+    localStorage.removeItem('amsquare_user_email');
   }, []);
 
   const [justSignedUp, setJustSignedUp] = useState(false);
 
-  const handleLogin = (email: string) => {
-    setCurrentUserEmail(email);
-    setIsAuthenticated(true);
-    setJustSignedUp(false); // Reset on login
-    localStorage.setItem('amsquare_user_email', email);
-  };
-
-  const handleSignupComplete = (data: UserData) => {
-    setCurrentUserEmail(data.email);
-    setIsAuthenticated(true);
-    setJustSignedUp(true); // Flag as fresh signup
-    localStorage.setItem('amsquare_user_email', data.email);
+  const handleLogin = (token: string, firstLogin = false) => {
+    setSessionToken(token);
+    setSessionTokenState(token);
+    setJustSignedUp(firstLogin);
   };
 
   const handleLogout = () => {
-    setIsAuthenticated(false);
-    setCurrentUserEmail('');
-    localStorage.removeItem('amsquare_user_email');
+    const token = sessionToken;
+    clearSessionToken();
+    setSessionTokenState('');
+    if (token) signOut({ sessionToken: token }).catch(() => {});
   };
 
+  // The server returns null when the session has expired or was revoked.
+  useEffect(() => {
+    if (sessionToken && userData === null) {
+      clearSessionToken();
+      setSessionTokenState('');
+    }
+  }, [sessionToken, userData]);
+
   const handleUpdateUserData = async (updates: Partial<UserData>) => {
-    if (userData?._id) {
+    if (sessionToken) {
       await updateUser({
-        userId: userData._id,
+        sessionToken,
         updates,
       });
     }
@@ -113,7 +112,6 @@ const App: React.FC = () => {
         : (
           <OnboardingFlow
             onLogin={handleLogin}
-            onSignup={handleSignupComplete}
             inviteToken={inviteToken}
           />
         )}

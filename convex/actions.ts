@@ -1,8 +1,18 @@
-import { action } from "./_generated/server";
+import { internalAction } from "./_generated/server";
 import { v } from "convex/values";
 import { Resend } from "resend";
 
-export const sendOTPEmail = action({
+// Names are typed by users; escape them before putting them in email HTML.
+function escapeHtml(value: string): string {
+    return value
+        .replace(/&/g, "&amp;")
+        .replace(/</g, "&lt;")
+        .replace(/>/g, "&gt;")
+        .replace(/"/g, "&quot;")
+        .replace(/'/g, "&#39;");
+}
+
+export const sendOTPEmail = internalAction({
     args: {
         email: v.string(),
         code: v.string(),
@@ -50,7 +60,7 @@ export const sendOTPEmail = action({
     },
 });
 
-export const sendWelcomeEmail = action({
+export const sendWelcomeEmail = internalAction({
     args: {
         email: v.string(),
         name: v.string(),
@@ -72,7 +82,7 @@ export const sendWelcomeEmail = action({
                 subject: "Welcome to AMSquare",
                 html: `
           <div style="font-family: sans-serif; max-width: 600px; margin: 0 auto;">
-            <h1 style="color: #000;">Welcome, ${args.name}!</h1>
+            <h1 style="color: #000;">Welcome, ${escapeHtml(args.name)}!</h1>
             <p>We are thrilled to have you onboard.</p>
             <p>Get started by exploring your dashboard or setting up your first service.</p>
             <div style="margin: 20px 0;">
@@ -95,7 +105,7 @@ export const sendWelcomeEmail = action({
     },
 });
 
-export const sendInvitationEmail = action({
+export const sendInvitationEmail = internalAction({
     args: {
         email: v.string(),
         inviterName: v.string(),
@@ -120,12 +130,12 @@ export const sendInvitationEmail = action({
             const { data, error } = await resend.emails.send({
                 from: "AMSquare <test@amsquare.xyz>",
                 to: args.email,
-                subject: `${args.inviterName} invited you to AMSquare`,
+                subject: `${args.inviterName.replace(/[\r\n]/g, " ")} invited you to AMSquare`,
                 html: `
           <div style="font-family: sans-serif; max-width: 600px; margin: 0 auto; padding: 20px;">
             <h1 style="color: #000; margin-bottom: 20px;">You've been invited!</h1>
             <p style="color: #444; font-size: 16px; line-height: 1.5;">
-                <strong>${args.inviterName}</strong> has invited you to join their team on <strong>AMSquare</strong>.
+                <strong>${escapeHtml(args.inviterName)}</strong> has invited you to join their team on <strong>AMSquare</strong>.
             </p>
             
             <div style="margin: 30px 0; text-align: center;">

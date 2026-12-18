@@ -2,6 +2,7 @@
 import React, { useState, useEffect, useMemo } from 'react';
 import { useQuery, useMutation } from 'convex/react';
 import { api } from '../convex/_generated/api';
+import { getSessionToken } from '../utils/session';
 import { Sidebar } from './Sidebar';
 import { DashboardView } from './views/DashboardView';
 import { AnalystView } from './views/AnalystView';
@@ -58,16 +59,16 @@ export const AuthenticatedLayout: React.FC<AuthenticatedLayoutProps> = ({
   const [services, setServices] = useState<Service[]>([]);
   // Convex Data
   // Convex Data
-  const dbNotifications = useQuery(api.notifications.getNotifications, userData._id ? { userId: userData._id as any } : 'skip');
+  const dbNotifications = useQuery(api.notifications.getNotifications, userData._id ? { sessionToken: getSessionToken() } : 'skip');
   const updateUser = useMutation(api.auth.updateUser);
   const createNotification = useMutation(api.notifications.createNotification);
   const createTransaction = useMutation(api.transactions.createTransaction);
   const createAutomation = useMutation(api.automations.createAutomation);
   const updateAutomation = useMutation(api.automations.updateAutomation);
   const deleteAutomation = useMutation(api.automations.deleteAutomation);
-  const dbStaff = useQuery(api.staff.getStaff, userData._id ? { mainUserId: userData._id as any } : 'skip');
-  const dbTransactions = useQuery(api.transactions.getTransactions, userData._id ? { userId: userData._id as any } : 'skip');
-  const dbAutomations = useQuery(api.automations.getAutomations, userData._id ? { userId: userData._id as any } : 'skip');
+  const dbStaff = useQuery(api.staff.getStaff, userData._id ? { sessionToken: getSessionToken() } : 'skip');
+  const dbTransactions = useQuery(api.transactions.getTransactions, userData._id ? { sessionToken: getSessionToken() } : 'skip');
+  const dbAutomations = useQuery(api.automations.getAutomations, userData._id ? { sessionToken: getSessionToken() } : 'skip');
 
   // Sync to local types
   const [notifications, setNotifications] = useState<Notification[]>([]);
@@ -120,7 +121,7 @@ export const AuthenticatedLayout: React.FC<AuthenticatedLayoutProps> = ({
       if (userData.isFreshSignup && dbNotifications && dbNotifications.length === 0 && userData._id) {
         const country = userData.location.split(',')[1]?.trim() || userData.location.split(',')[0]?.trim() || 'Local';
         await createNotification({
-          userId: userData._id as any,
+          sessionToken: getSessionToken(),
           title: `Upcoming Tax Filing: ${country}`,
           description: `Compliance checks initialized for ${country} tax jurisdiction. Please review regional requirements.`,
           type: 'alert',
@@ -176,7 +177,7 @@ export const AuthenticatedLayout: React.FC<AuthenticatedLayoutProps> = ({
 
   const handleAddRule = (rule: Partial<AutomationRule>) => {
     createAutomation({
-      userId: userData._id as any,
+      sessionToken: getSessionToken(),
       name: rule.name!,
       description: rule.action!,
       type: 'Treasury', // Default
@@ -193,7 +194,7 @@ export const AuthenticatedLayout: React.FC<AuthenticatedLayoutProps> = ({
   const handleToggleRule = (automationId: string, isActive: boolean) => {
     updateAutomation({
       automationId: automationId as any,
-      userId: userData._id as any,
+      sessionToken: getSessionToken(),
       updates: { isActive: !isActive }
     }).catch(err => console.error("Failed to toggle automation:", err));
   };
@@ -201,7 +202,7 @@ export const AuthenticatedLayout: React.FC<AuthenticatedLayoutProps> = ({
   const handleDeleteRule = (automationId: string) => {
     deleteAutomation({
       automationId: automationId as any,
-      userId: userData._id as any
+      sessionToken: getSessionToken()
     }).catch(err => console.error("Failed to delete automation:", err));
   };
 
@@ -292,7 +293,7 @@ export const AuthenticatedLayout: React.FC<AuthenticatedLayoutProps> = ({
           transactions={transactions}
           onAddTransaction={(trx) => {
             createTransaction({
-              userId: userData._id as any,
+              sessionToken: getSessionToken(),
               date: trx.date,
               description: trx.description,
               category: trx.category || 'Revenue',

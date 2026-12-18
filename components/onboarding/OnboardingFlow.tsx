@@ -6,8 +6,7 @@ import { api } from '../../convex/_generated/api';
 import { UserData } from '../../types';
 
 interface OnboardingFlowProps {
-    onLogin: (email: string) => void;
-    onSignup: (data: UserData) => void;
+    onLogin: (sessionToken: string, firstLogin?: boolean) => void;
     inviteToken?: string | null;
 }
 
@@ -155,7 +154,7 @@ const LEGAL_STRUCTURES: Record<string, string[]> = {
 // Seconds a person must wait before asking for another login code.
 const RESEND_COOLDOWN_SECONDS = 30;
 
-export const OnboardingFlow: React.FC<OnboardingFlowProps> = ({ onLogin, onSignup, inviteToken: initialInviteToken }) => {
+export const OnboardingFlow: React.FC<OnboardingFlowProps> = ({ onLogin, inviteToken: initialInviteToken }) => {
     // If there's an invite token, default to step 1 of signup immediately
     // Note: step 0 is the welcome screen.
     const [step, setStep] = useState(initialInviteToken ? 1 : 0);
@@ -350,7 +349,11 @@ export const OnboardingFlow: React.FC<OnboardingFlowProps> = ({ onLogin, onSignu
                             operationRange: formData.operationRange,
                             size: formData.size,
                         });
-                        onSignup(formData);
+                        // The account is created unverified. Confirm the email with the code we just sent.
+                        setLoginEmail(formData.email);
+                        setLoginCode('');
+                        setFlowType('login');
+                        setStep(2);
                     }
                 }
             } else {
@@ -362,12 +365,10 @@ export const OnboardingFlow: React.FC<OnboardingFlowProps> = ({ onLogin, onSignu
                     setStep(2);
                 } else if (step === 2) {
                     const result = await verifyOTP({ email: loginEmail, code: loginCode });
-                    if (result) {
-                        // Use the email returned by backend to ensure casing matches DB
-                        onLogin(result.email);
-                    } else {
-                        throw new Error("Invalid or expired verification code.");
+                    if (!result.ok) {
+                        throw new Error(result.error);
                     }
+                    onLogin(result.sessionToken, result.firstLogin);
                 }
             }
         } catch (err: any) {
