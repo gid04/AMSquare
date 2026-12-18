@@ -1,9 +1,9 @@
 
 import React, { useState, useEffect, useRef } from 'react';
-import { createAnalystChat } from '../services/geminiService';
+import { createAnalystChat } from '../services/agentService';
 import { ChatMessage, Service, UserData, ManagedUser } from '../types';
 import { Send, Paperclip, Mic, X, MessageSquarePlus, Share2, Check, UserPlus, Users, FileText, Download } from 'lucide-react';
-import { Chat, GenerateContentResponse } from '@google/genai';
+import type { AgentChat, AgentChunk } from '../services/agentService';
 
 interface FloatingAgentChatProps {
   isOpen: boolean;
@@ -140,7 +140,7 @@ export const FloatingAgentChat: React.FC<FloatingAgentChatProps> = ({ isOpen, on
   // Conversation State Machine
   const [conversationStage, setConversationStage] = useState<'idle' | 'interview' | 'confirming'>('idle');
   
-  const chatSession = useRef<Chat | null>(null);
+  const chatSession = useRef<AgentChat | null>(null);
   const messagesEndRef = useRef<HTMLDivElement>(null);
 
   // Handle Initial Query Logic (Triggered from outside)
@@ -445,7 +445,7 @@ export const FloatingAgentChat: React.FC<FloatingAgentChatProps> = ({ isOpen, on
       }]);
 
       for await (const chunk of result) {
-        const chunkText = (chunk as GenerateContentResponse).text;
+        const chunkText = (chunk as AgentChunk).text;
         if (chunkText) {
           fullText += chunkText;
           
@@ -556,7 +556,7 @@ export const FloatingAgentChat: React.FC<FloatingAgentChatProps> = ({ isOpen, on
       }]);
 
       for await (const chunk of result) {
-        const chunkText = (chunk as GenerateContentResponse).text;
+        const chunkText = (chunk as AgentChunk).text;
         if (chunkText) {
           fullText += chunkText;
           setMessages(prev => prev.map(msg => 
