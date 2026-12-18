@@ -153,20 +153,10 @@ export const BusinessView: React.FC<BusinessViewProps> = ({ userData, onUpdateUs
         const runwayDays = Math.round(runwayMonths * 30);
         const isHiringLocked = runwayDays < 120;
         const netBurn = (totalRevenue / 1) - monthlyBurnRate;
-        const avgDaysToCollect = userData?.niche === 'SaaS' ? 5 : 45;
-        const avgDaysToPay = 30;
-        const ccc = avgDaysToCollect - avgDaysToPay;
-        const isCCCSafe = ccc < 30;
 
         // --- Layer 2: Economic Reality ---
         const cogs = transactions.filter(t => t.category === 'COGS' || t.category === 'Infrastructure').reduce((acc, t) => acc + Math.abs(t.amount), 0);
         const grossMargin = totalRevenue > 0 ? ((totalRevenue - cogs) / totalRevenue) * 100 : 0;
-        const opLeverage = 1.2;
-        const marketingSpend = transactions.filter(t => t.category === 'Marketing').reduce((acc, t) => acc + Math.abs(t.amount), 0);
-        const newCustomers = Math.max(1, Math.floor(totalRevenue / 1000));
-        const cac = marketingSpend > 0 ? marketingSpend / newCustomers : 0;
-        const ltv = 5000;
-        const ltvCacRatio = cac > 0 ? ltv / cac : 0;
 
         // --- Layer 3: Regulatory Survival ---
         const taxTransactions = transactions.filter(t => t.category === 'Tax');
@@ -198,7 +188,7 @@ export const BusinessView: React.FC<BusinessViewProps> = ({ userData, onUpdateUs
         const scaleScore = (runwayDays > 180 ? 100 : runwayDays / 1.8 + grossMargin + complianceScore + transparencyScore) / 4;
 
         // New User / Empty State Logic
-        if (userData?.isFreshSignup && transactions.length === 0 && !funding) {
+        if (transactions.length === 0 && !funding) {
             return [
                 {
                     id: 1,
@@ -290,12 +280,12 @@ export const BusinessView: React.FC<BusinessViewProps> = ({ userData, onUpdateUs
                     },
                     {
                         name: "Cash Conversion Cycle",
-                        value: `${ccc} Days`,
-                        status: isCCCSafe ? "safe" : "warning",
+                        value: "--",
+                        status: "unknown",
                         threshold: "< 30 days",
                         formula: "Days to Collect - Days to Pay",
-                        enforcement: !isCCCSafe ? "Warning: Vendor Payments Slowed" : "None",
-                        agentContext: "Your CCC measures how fast you turn inventory/spend into cash."
+                        enforcement: "None",
+                        agentContext: "Not tracked yet: needs invoice payment dates and supplier terms."
                     }
                 ]
             },
@@ -317,21 +307,21 @@ export const BusinessView: React.FC<BusinessViewProps> = ({ userData, onUpdateUs
                     },
                     {
                         name: "Operating Leverage",
-                        value: `${opLeverage}x`,
-                        status: opLeverage > 1.0 ? "safe" : "critical",
+                        value: "--",
+                        status: "unknown",
                         threshold: "> 1.0 (Efficient Growth)",
                         formula: "% Rev Growth ÷ % OpEx Growth",
-                        enforcement: opLeverage < 1.0 ? "Alert: Unsustainable Growth" : "None",
-                        agentContext: "If < 1.0, your costs are growing faster than revenue."
+                        enforcement: "None",
+                        agentContext: "Not tracked yet: needs revenue and operating costs over several periods."
                     },
                     {
                         name: "LTV / CAC",
-                        value: ltvCacRatio.toFixed(1),
-                        status: ltvCacRatio > 3 ? "safe" : "warning",
+                        value: "--",
+                        status: "unknown",
                         threshold: "Target: > 3.0",
                         formula: "(LTV × Margin) ÷ CAC",
-                        enforcement: ltvCacRatio < 1 ? "LOCKED: Marketing Budget" : "None",
-                        agentContext: "Ratio of Customer Lifetime Value to Cost of Acquisition."
+                        enforcement: "None",
+                        agentContext: "Not tracked yet: needs customer counts and lifetime value."
                     }
                 ]
             },
@@ -362,12 +352,12 @@ export const BusinessView: React.FC<BusinessViewProps> = ({ userData, onUpdateUs
                     },
                     {
                         name: "Regulatory Heatmap",
-                        value: "Medium",
-                        status: "warning",
+                        value: "--",
+                        status: "unknown",
                         threshold: "Low Risk",
                         formula: "Qualitative Assessment",
-                        enforcement: "Product launch blocked in red-zones.",
-                        agentContext: "Assesses geopolitical and legal stability of your regions."
+                        enforcement: "None",
+                        agentContext: "Not assessed yet."
                     }
                 ]
             },
@@ -844,8 +834,8 @@ export const BusinessView: React.FC<BusinessViewProps> = ({ userData, onUpdateUs
                     </h3>
                     <div className="flex items-center gap-2 bg-slate-100 rounded-full px-3 py-1">
                         <span className="text-xs font-bold text-slate-500 uppercase tracking-wide">Overall Health</span>
-                        <span className={`text-sm font-bold ${overallScore > 80 ? 'text-[#50C913]' : overallScore > 50 ? 'text-amber-500' : overallScore === 0 && userData?.isFreshSignup ? 'text-slate-400' : 'text-red-500'}`}>
-                            {userData?.isFreshSignup && transactions.length === 0 && !funding ? 'Pending Data' : `${overallScore}/100`}
+                        <span className={`text-sm font-bold ${overallScore > 80 ? 'text-[#50C913]' : overallScore > 50 ? 'text-amber-500' : overallScore === 0 && transactions.length === 0 ? 'text-slate-400' : 'text-red-500'}`}>
+                            {transactions.length === 0 && !funding ? 'Pending Data' : `${overallScore}/100`}
                         </span>
                     </div>
                 </div>

@@ -97,29 +97,6 @@ const ArtifactCard = ({ type, title }: { type: 'invoice' | 'report', title: stri
     </div>
 );
 
-// Helper to construct app-wide data context
-const getAppContext = (userData?: UserData, staffList?: ManagedUser[]) => {
-    if (!userData) return "No user data available.";
-    const isFresh = userData.isFreshSignup;
-    
-    // Build Team Context string
-    const teamContext = staffList?.map(m => `- ${m.name} (${m.role}) [Status: ${m.status}, Residency: ${m.residency}]`).join('\n') || "No staff data.";
-
-    return `
-    CURRENT USER: ${userData.firstName} ${userData.lastName}
-    BUSINESS: ${userData.businessName} (${userData.niche})
-    LOCATION: ${userData.location}
-    FINANCIALS: Revenue ${isFresh ? '$0' : '$1.8M'}, Profit ${isFresh ? '$0' : '$560k'}
-    
-    TEAM ROSTER:
-    ${teamContext}
-    
-    KPI FRAMEWORK STATUS: 
-    - Survival (Layer 1): Warning (Cash Runway < 180 Days)
-    - Scale Readiness (Layer 5): Critical (Expansion Locked)
-    `;
-};
-
 export const FloatingAgentChat: React.FC<FloatingAgentChatProps> = ({ isOpen, onClose, onAutoFill, userData, initialQuery, staffList }) => {
   const [messages, setMessages] = useState<ChatMessage[]>([
     {
@@ -173,12 +150,10 @@ export const FloatingAgentChat: React.FC<FloatingAgentChatProps> = ({ isOpen, on
 
   useEffect(() => {
     if (isOpen && !chatSession.current) {
-        const appContext = getAppContext(userData, staffList);
         chatSession.current = createAnalystChat({
             name: userData?.agentName,
             personality: userData?.agentPersonality,
             model: userData?.agentModel,
-            context: appContext
         });
     }
   }, [isOpen, userData, staffList]);
@@ -258,70 +233,6 @@ export const FloatingAgentChat: React.FC<FloatingAgentChatProps> = ({ isOpen, on
         setThinkingText(thoughts[Math.floor(Math.random() * thoughts.length)]);
     }, 2000);
 
-    // Financial Action Interception (Invoice / Report)
-    const isFinancialAction = textLower.includes('invoice') || textLower.includes('report') || textLower.includes('pay') || textLower.includes('transfer');
-    
-    if (isFinancialAction) {
-        setTimeout(async () => {
-            clearInterval(thinkingInterval);
-            // 1. Notify approval needed
-            setMessages(prev => [...prev, {
-                id: Date.now().toString(),
-                role: 'model',
-                senderName: 'System',
-                senderRole: 'Security Protocol',
-                text: "*Financial action detected. Requesting Admin approval...*",
-                timestamp: new Date()
-            }]);
-
-            // 2. Simulate delay
-            await new Promise(resolve => setTimeout(resolve, 2000));
-
-            // 3. Approval Granted
-            setMessages(prev => [...prev, {
-                id: Date.now().toString() + 'app',
-                role: 'model',
-                senderName: 'System',
-                senderRole: 'Security Protocol',
-                text: "*Approval Granted.*",
-                timestamp: new Date()
-            }]);
-
-            // 4. Generate Artifact
-            if (textLower.includes('invoice')) {
-                // Simulate invoice card
-                setMessages(prev => [...prev, {
-                    id: Date.now().toString() + 'inv',
-                    role: 'model',
-                    senderName: userData?.agentName || 'Ralph',
-                    senderRole: 'CFO Agent',
-                    text: `I have prepared the invoice as requested.`,
-                    timestamp: new Date()
-                }]);
-            } else if (textLower.includes('report')) {
-                 setMessages(prev => [...prev, {
-                    id: Date.now().toString() + 'rep',
-                    role: 'model',
-                    senderName: userData?.agentName || 'Ralph',
-                    senderRole: 'CFO Agent',
-                    text: `Here is the generated report based on current ledger data.`,
-                    timestamp: new Date()
-                }]);
-            } else {
-                 setMessages(prev => [...prev, {
-                    id: Date.now().toString() + 'fin',
-                    role: 'model',
-                    senderName: userData?.agentName || 'Ralph',
-                    senderRole: 'CFO Agent',
-                    text: `Financial action processed successfully.`,
-                    timestamp: new Date()
-                }]);
-            }
-            
-            setIsLoading(false);
-        }, 1000);
-        return;
-    }
 
     try {
         // Intercept for Interview Logic (Only if not a direct query)

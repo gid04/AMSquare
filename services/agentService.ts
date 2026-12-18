@@ -10,7 +10,6 @@ interface AgentConfig {
   name?: string;
   personality?: string;
   model?: string; // 'Flash' (quick) or 'Pro' (deeper analysis)
-  context?: string; // live app data
 }
 
 type HistoryEntry = { role: 'user' | 'assistant'; content: AgentMessageInput };
@@ -65,7 +64,6 @@ export const createAnalystChat = (config?: AgentConfig): AgentChat => {
     name: config?.name,
     personality: config?.personality,
     model: config?.model,
-    context: config?.context,
   };
 
   const stream = async (message: AgentMessageInput): Promise<AsyncIterable<AgentChunk>> => {

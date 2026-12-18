@@ -29,15 +29,9 @@ interface BusinessCard {
     isVirtual?: boolean;
 }
 
-const initialMockCards: BusinessCard[] = [
-    { id: 'card_1', last4: '4242', expiry: '12/28', cvv: '843', balance: 12450.00, limit: 50000, purpose: 'Operations & Infrastructure', holder: 'Gideon Wolfe', color: 'black', status: 'Active', network: 'Visa' },
-    { id: 'card_2', last4: '8811', expiry: '09/26', cvv: '125', balance: 3200.50, limit: 10000, purpose: 'Travel & Expenses', holder: 'Team Shared', color: 'green', status: 'Active', network: 'Mastercard' },
-];
-
 const EXPENSE_PAYMENT_METHODS = ['Corporate Card', 'Bank Transfer', 'Wire', 'Check', 'Petty Cash', 'Vendor Portal'];
 
 export const TransactionsView: React.FC<TransactionsViewProps> = ({ userData, transactions, services, onNavigate, staff = [] }) => {
-    const isFresh = userData?.isFreshSignup;
 
     // Convex Mutations
     const createTransaction = useMutation(api.transactions.createTransaction);
@@ -104,10 +98,6 @@ export const TransactionsView: React.FC<TransactionsViewProps> = ({ userData, tr
     useEffect(() => {
         let activeCards: BusinessCard[] = [];
 
-        if (!isFresh) {
-            activeCards = [...initialMockCards];
-        }
-
         // Add Capital Card if funding exists
         if (userData?.funding) {
             activeCards.unshift({
@@ -126,7 +116,7 @@ export const TransactionsView: React.FC<TransactionsViewProps> = ({ userData, tr
             });
         }
         setCards(activeCards);
-    }, [userData?.funding, isFresh, isCapitalLocked]);
+    }, [userData?.funding, isCapitalLocked]);
 
     const [showCards, setShowCards] = useState(false);
     const [revealSensitive, setRevealSensitive] = useState(false);
@@ -245,8 +235,6 @@ export const TransactionsView: React.FC<TransactionsViewProps> = ({ userData, tr
             network: 'Visa'
         };
         setCards(prev => {
-            // If fresh user and this is the first card (and no funding), remove any potential placeholders
-            if (isFresh && prev.length === 0) return [newCard];
             return [...prev, newCard];
         });
         setIsIssuingCard(false);

@@ -20,7 +20,7 @@ type IncomingMessage = { role: "user" | "assistant"; content: string | Part[] };
 type AgentRequest = {
   sessionToken?: string;
   kind?: "chat" | "report";
-  agent?: { name?: string; personality?: string; model?: string; context?: string };
+  agent?: { name?: string; personality?: string; model?: string };
   messages?: IncomingMessage[];
   topic?: string;
 };
@@ -55,13 +55,22 @@ function toBlocks(content: string | Part[]): Anthropic.Beta.BetaContentBlockPara
   return blocks;
 }
 
-async function signedInRole(sessionToken: string): Promise<string | null> {
+function convexClient() {
   const convexUrl = process.env.VITE_CONVEX_URL || process.env.CONVEX_URL;
   if (!convexUrl) throw new Error("VITE_CONVEX_URL is not set");
-  const convex = new ConvexHttpClient(convexUrl);
+  return new ConvexHttpClient(convexUrl);
+}
+
+async function signedInRole(convex: ConvexHttpClient, sessionToken: string): Promise<string | null> {
   const me = await convex.query(api.auth.me, { sessionToken });
   if (!me) return null;
   return me.userType === "main" ? "Admin" : (me.accessLevel ?? "Viewer");
+}
+
+// The business's real records, as the agent sees them. Never taken from the browser.
+async function businessData(convex: ConvexHttpClient, sessionToken: string): Promise<string> {
+  const data = await convex.query(api.insights.agentContext, { sessionToken });
+  return JSON.stringify(data, null, 1).slice(0, MAX_CONTEXT_CHARS);
 }
 
 export async function POST(request: Request): Promise<Response> {
@@ -78,8 +87,10 @@ export async function POST(request: Request): Promise<Response> {
   const sessionToken = typeof body.sessionToken === "string" ? body.sessionToken : "";
   if (!sessionToken) return json(401, { error: "Please sign in again." });
   let role: string | null;
+  let convex: ConvexHttpClient;
   try {
-    role = await signedInRole(sessionToken);
+    convex = convexClient();
+    role = await signedInRole(convex, sessionToken);
   } catch (err) {
     console.error("Session check failed", err);
     return json(502, { error: "Could not verify your session. Please try again." });
@@ -87,13 +98,21 @@ export async function POST(request: Request): Promise<Response> {
   if (!role) return json(401, { error: "Your session has expired. Please sign in again." });
   if (!AGENT_ROLES.has(role)) return json(403, { error: "Your role doesn't include the financial agent." });
 
+  let context: string;
+  try {
+    context = await businessData(convex, sessionToken);
+  } catch (err) {
+    console.error("Loading business data failed", err);
+    return json(502, { error: "Could not load your business data. Please try again." });
+  }
+
   let system: string;
   let messages: Anthropic.Beta.BetaMessageParam[];
   if (body.kind === "report") {
     const topic = typeof body.topic === "string" ? body.topic.slice(0, 20_000) : "";
     if (!topic.trim()) return json(400, { error: "Missing report topic." });
     system = REPORT_SYSTEM_PROMPT;
-    messages = [{ role: "user", content: buildReportPrompt(topic) }];
+    messages = [{ role: "user", content: buildReportPrompt(topic, context) }];
   } else {
     const incoming = Array.isArray(body.messages) ? body.messages.slice(-MAX_MESSAGES) : [];
     messages = incoming
@@ -107,7 +126,7 @@ export async function POST(request: Request): Promise<Response> {
     system = buildChatSystemPrompt({
       name: body.agent?.name?.slice(0, 60),
       personality: body.agent?.personality?.slice(0, 40),
-      context: body.agent?.context?.slice(0, MAX_CONTEXT_CHARS),
+      context,
     });
   }
 

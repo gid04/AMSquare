@@ -35,8 +35,8 @@ test("rejects missing or expired sessions and wrong roles", async () => {
 });
 
 test("streams Claude's answer and builds the prompt on the server", async () => {
-  me.mockResolvedValue({ userType: "main" });
-  const res = await call({ sessionToken: "t", kind: "chat", agent: { name: "Ralph", personality: "pirate", context: "Revenue: 10" },
+  me.mockResolvedValueOnce({ userType: "main" }).mockResolvedValueOnce({ transactions: { revenue: 10 } });
+  const res = await call({ sessionToken: "t", kind: "chat", agent: { name: "Ralph", personality: "pirate", context: "Revenue: 1800000" },
     messages: [{ role: "assistant", content: "welcome" }, { role: "user", content: [{ inlineData: { mimeType: "image/png", data: "AAAA" } }, { text: "what is this?" }] }] });
   expect(res.status).toBe(200);
   expect(await res.text()).toBe("Hello Gideon");
@@ -45,7 +45,10 @@ test("streams Claude's answer and builds the prompt on the server", async () => 
   expect(a.fallbacks).toBe("default");
   expect(a.system).toContain("You are Ralph");
   expect(a.system).toContain("pirate");
-  expect(a.system).toContain("Revenue: 10");
+  // Business data comes from Convex on the server, never from the browser
+  expect(a.system).toContain('"revenue": 10');
+  expect(a.system).not.toContain("1800000");
+  expect(a.system).toContain("Never invent");
   expect(a.messages[0].role).toBe("user"); // leading assistant welcome dropped
   expect(a.messages[0].content[0].type).toBe("image");
   expect(a.output_config.effort).toBe("low");
@@ -53,9 +56,10 @@ test("streams Claude's answer and builds the prompt on the server", async () => 
 });
 
 test("reports use the report prompt at high effort", async () => {
-  me.mockResolvedValue({ userType: "staff", accessLevel: "Manager" });
+  me.mockResolvedValueOnce({ userType: "staff", accessLevel: "Manager" }).mockResolvedValueOnce({ transactions: { count: 0 } });
   const res = await call({ sessionToken: "t", kind: "report", topic: "Q4 cash forecast" });
   expect(await res.text()).toBe("Hello Gideon");
   expect(streamArgs[0].messages[0].content).toContain("Q4 cash forecast");
+  expect(streamArgs[0].messages[0].content).toContain('"count": 0');
   expect(streamArgs[0].output_config.effort).toBe("high");
 });

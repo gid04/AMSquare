@@ -579,9 +579,9 @@ export const RegulationsView: React.FC<RegulationsViewProps> = ({ userData, onAs
                         <ShieldCheck className="w-4 h-4 text-[#50C913]" />
                     </div>
                     <div>
-                        <span className="block text-[10px] font-bold text-slate-500 uppercase tracking-wide">Overall Score</span>
+                        <span className="block text-[10px] font-bold text-slate-500 uppercase tracking-wide">Compliance Coverage</span>
                         <span className="font-bold text-base leading-none">
-                            {userData?.isFreshSignup ? '100% Compliant' : '92% Compliant'}
+                            {`${Math.min(100, Math.round(((userData?.completedRequirements?.length || 0) / 5) * 100))}% Covered`}
                         </span>
                     </div>
                 </div>

@@ -70,65 +70,9 @@ export const NotificationsView: React.FC<NotificationsViewProps> = ({ userData, 
         }
     }, [connectedApps]);
 
+    // No email provider is integrated yet, so there is no inbox to show. (The demo emails were removed.)
     const loadEmails = () => {
-        const now = new Date();
-        const timeString = now.toLocaleTimeString([], { hour: 'numeric', minute: '2-digit' });
-        const yesterday = new Date(now); yesterday.setDate(now.getDate() - 1);
-        const yesterdayString = yesterday.toLocaleDateString('en-US', { month: 'short', day: 'numeric' });
-
-        setEmails([
-            {
-                id: 'e1',
-                sender: 'Alice from TechCorp',
-                subject: 'Project Alpha Invoice?',
-                preview: 'Hi Gideon, just checking when we can expect the invoice for the last sprint...',
-                body: "Hi Gideon,\n\nHope you're doing well.\n\nJust checking when we can expect the invoice for the last sprint (Project Alpha, 40 hours). We are wrapping up our quarterly budget and would love to get this processed.\n\nBest,\nAlice",
-                source: 'gmail',
-                time: timeString,
-                read: false,
-                tags: ['Client', 'Urgent'],
-                agentAction: {
-                    type: 'invoice',
-                    title: 'Invoice Request Detected',
-                    description: 'The sender is asking for the "Project Alpha" invoice (40 hours).',
-                    buttonLabel: 'Generate Invoice'
-                }
-            },
-            {
-                id: 'e2',
-                sender: 'Stripe Support',
-                subject: 'Your payout is on the way',
-                preview: 'A payout of $15,420.50 is estimated to arrive by...',
-                body: 'Your payout of $15,420.50 is processed and will arrive in 2 business days. Reference ID: py_123456789.',
-                source: 'gmail',
-                time: yesterdayString,
-                read: true,
-                tags: ['Finance'],
-                agentAction: {
-                    type: 'reconcile',
-                    title: 'Incoming Funds',
-                    description: 'A payout of $15,420.50 is en route. I can match this to your ledger.',
-                    buttonLabel: 'Reconcile Transaction'
-                }
-            },
-            {
-                id: 'e3',
-                sender: 'Microsoft Azure',
-                subject: 'Usage Alert: 80% limit reached',
-                preview: 'Your subscription "Pay-As-You-Go" has reached 80% of your budget...',
-                body: 'Your Azure subscription usage is higher than normal. You have reached 80% of your $500 monthly limit. Top resource consumers: Virtual Machines, SQL Database.',
-                source: 'outlook',
-                time: '2 days ago',
-                read: true,
-                tags: ['Infra', 'Urgent'],
-                agentAction: {
-                    type: 'analysis',
-                    title: 'Budget Anomaly',
-                    description: 'Spending is 80% of limit earlier than projected. I can analyze the root cause.',
-                    buttonLabel: 'Analyze Cost Structure'
-                }
-            }
-        ]);
+        setEmails([]);
     };
 
     const handleConnectApp = async (app: 'gmail' | 'outlook') => {
@@ -188,25 +132,7 @@ export const NotificationsView: React.FC<NotificationsViewProps> = ({ userData, 
         setTimeout(() => {
             setIsAgentWorking(false);
 
-            // Mock Results based on action type
-            if (selectedEmail.agentAction?.type === 'invoice') {
-                setAgentResult({
-                    type: 'invoice',
-                    client: 'TechCorp (Alice)',
-                    items: [{ desc: 'Project Alpha Sprint', amount: 6000 }],
-                    total: 6000
-                });
-            } else if (selectedEmail.agentAction?.type === 'analysis') {
-                setAgentResult({
-                    type: 'analysis',
-                    summary: 'Cost spike detected in "Virtual Machines" (US-East). Recommended action: Switch to Reserved Instances to save 40%.'
-                });
-            } else if (selectedEmail.agentAction?.type === 'reconcile') {
-                setAgentResult({
-                    type: 'success',
-                    summary: 'Transaction matched to "Revenue: Stripe Sales". Ledger updated.'
-                });
-            }
+            // Inbox actions need a real email integration; nothing is invented here.
         }, 2000);
     };
 
@@ -368,30 +294,30 @@ export const NotificationsView: React.FC<NotificationsViewProps> = ({ userData, 
                                 </div>
                                 <h2 className="text-xl font-bold text-slate-900 mb-2">Connect your inbox</h2>
                                 <p className="text-slate-500 text-sm max-w-sm mb-8 leading-relaxed">
-                                    To enable the Outbox and let the Agent assist with drafts and invoices, please connect your email provider.
+                                    Gmail and Outlook connections are coming soon. Once connected, the agent will help with drafts and invoices from your inbox.
                                 </p>
                                 <div className="flex flex-col gap-3 w-full max-w-xs">
                                     <button
                                         onClick={() => handleConnectApp('gmail')}
-                                        disabled={!!isConnecting}
-                                        className="flex items-center justify-center gap-3 w-full py-3 bg-white border border-slate-200 hover:border-slate-300 rounded-xl text-slate-700 font-bold text-sm shadow-sm transition-all"
+                                        disabled
+                                        className="flex items-center justify-center gap-3 w-full py-3 bg-white border border-slate-200 hover:border-slate-300 rounded-xl text-slate-700 font-bold text-sm shadow-sm transition-all disabled:opacity-60 disabled:cursor-not-allowed"
                                     >
                                         {isConnecting === 'gmail' ? <div className="w-4 h-4 border-2 border-slate-400 border-t-transparent rounded-full animate-spin"></div> : (
                                             <>
                                                 <Mail className="w-4 h-4 text-red-500" />
-                                                <span>Connect Gmail</span>
+                                                <span>Gmail (coming soon)</span>
                                             </>
                                         )}
                                     </button>
                                     <button
                                         onClick={() => handleConnectApp('outlook')}
-                                        disabled={!!isConnecting}
-                                        className="flex items-center justify-center gap-3 w-full py-3 bg-white border border-slate-200 hover:border-slate-300 rounded-xl text-slate-700 font-bold text-sm shadow-sm transition-all"
+                                        disabled
+                                        className="flex items-center justify-center gap-3 w-full py-3 bg-white border border-slate-200 hover:border-slate-300 rounded-xl text-slate-700 font-bold text-sm shadow-sm transition-all disabled:opacity-60 disabled:cursor-not-allowed"
                                     >
                                         {isConnecting === 'outlook' ? <div className="w-4 h-4 border-2 border-slate-400 border-t-transparent rounded-full animate-spin"></div> : (
                                             <>
                                                 <Mail className="w-4 h-4 text-blue-500" />
-                                                <span>Connect Outlook</span>
+                                                <span>Outlook (coming soon)</span>
                                             </>
                                         )}
                                     </button>
