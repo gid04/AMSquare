@@ -19,6 +19,7 @@ import { FloatingAgentChat } from './FloatingAgentChat';
 import { PageGuide } from './PageGuide';
 import { UserData, View, Transaction, Service, ManagedUser, AutomationRule, Notification, Permission, RolePermissions } from '../types';
 import { Share2, Search, Mic, Bell, LogOut, Menu, PieChart, Users, FileText, Settings, Shield, Zap, Info, Briefcase, Activity } from 'lucide-react';
+import { useI18n } from '../utils/i18n';
 
 interface AuthenticatedLayoutProps {
   userData: UserData;
@@ -50,6 +51,7 @@ export const AuthenticatedLayout: React.FC<AuthenticatedLayoutProps> = ({
   onUpdateUserData,
   initialView = View.DASHBOARD
 }) => {
+  const { t } = useI18n();
   const [currentView, setCurrentView] = useState<View>(initialView);
   const [isSidebarCollapsed, setIsSidebarCollapsed] = useState(false);
   const [isMobileNavOpen, setIsMobileNavOpen] = useState(false);
@@ -354,7 +356,7 @@ export const AuthenticatedLayout: React.FC<AuthenticatedLayoutProps> = ({
               value={globalSearch}
               onChange={(e) => setGlobalSearch(e.target.value)}
               className="w-full bg-white rounded-full border border-slate-200 pl-14 pr-12 py-3.5 text-sm font-medium text-slate-800 placeholder:text-slate-400 focus:outline-none focus:ring-1 focus:ring-slate-300 focus:border-slate-300 transition-all shadow-sm"
-              placeholder={getSearchPlaceholder(currentView)}
+              placeholder={t(getSearchPlaceholder(currentView))}
             />
             <Mic className="absolute right-5 top-1/2 -translate-y-1/2 w-5 h-5 text-slate-400 cursor-pointer hover:text-black transition-colors" />
           </div>
@@ -370,13 +372,13 @@ export const AuthenticatedLayout: React.FC<AuthenticatedLayoutProps> = ({
 
             <div className="h-8 w-px bg-slate-300 mx-1"></div>
 
-            <button onClick={onLogout} className="p-1 hover:bg-slate-200 rounded-full transition-colors" title="Logout">
+            <button onClick={onLogout} className="p-1 hover:bg-slate-200 rounded-full transition-colors" title={t('Logout')}>
               <LogOut className="w-5 h-5 text-slate-900" strokeWidth={2.5} />
             </button>
 
             <div className="flex items-center gap-4 cursor-pointer hover:opacity-80 transition-opacity" onClick={() => setCurrentView(View.SETTINGS)}>
               <div className="text-right">
-                <p className="text-sm font-medium text-slate-900">Hi, <span className="font-bold text-[#50C913]">{userData.firstName}</span></p>
+                <p className="text-sm font-medium text-slate-900">{t('Hi,')} <span className="font-bold text-[#388849]">{userData.firstName}</span></p>
               </div>
               <div className="w-10 h-10 rounded-full bg-slate-200 overflow-hidden border border-slate-300">
                 <img src={`https://ui-avatars.com/api/?name=${userData.firstName}+${userData.lastName}&background=random`} alt="Profile" className="w-full h-full object-cover" />

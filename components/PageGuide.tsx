@@ -2,6 +2,7 @@
 import React, { useState } from 'react';
 import { ChevronRight, X, Sparkles } from 'lucide-react';
 import { View } from '../types';
+import { useI18n } from '../utils/i18n';
 
 interface PageGuideProps {
     view: View;
@@ -60,6 +61,7 @@ const GUIDE_CONTENT: Record<string, { title: string, content: string }[]> = {
 };
 
 export const PageGuide: React.FC<PageGuideProps> = ({ view, onClose, onComplete }) => {
+  const { t } = useI18n();
     const [step, setStep] = useState(0);
     const content = GUIDE_CONTENT[view];
 
@@ -83,15 +85,15 @@ export const PageGuide: React.FC<PageGuideProps> = ({ view, onClose, onComplete 
             </button>
 
             <div className="flex items-center gap-2 mb-4">
-                <div className="p-1.5 bg-[#50C913] rounded-lg text-black">
+                <div className="p-1.5 bg-[#388849] rounded-lg text-white">
                     <Sparkles className="w-3.5 h-3.5" />
                 </div>
-                <span className="text-xs font-bold text-[#50C913] uppercase tracking-wider">Quick Guide</span>
+                <span className="text-xs font-bold text-[#388849] uppercase tracking-wider">{t('Quick Guide')}</span>
             </div>
 
             <div className="min-h-[80px]">
-                <h3 className="font-bold text-lg mb-2">{content[step].title}</h3>
-                <p className="text-sm text-slate-400 leading-relaxed">{content[step].content}</p>
+                <h3 className="font-bold text-lg mb-2">{t(content[step].title)}</h3>
+                <p className="text-sm text-slate-400 leading-relaxed">{t(content[step].content)}</p>
             </div>
 
             <div className="flex items-center justify-between mt-6">
@@ -102,7 +104,7 @@ export const PageGuide: React.FC<PageGuideProps> = ({ view, onClose, onComplete 
                 </div>
                 <button
                     onClick={handleNext}
-                    className="flex items-center gap-2 text-xs font-bold hover:text-[#50C913] transition-colors"
+                    className="flex items-center gap-2 text-xs font-bold hover:text-[#388849] transition-colors"
                 >
                     {step === content.length - 1 ? 'Got it' : 'Next'} <ChevronRight className="w-3 h-3" />
                 </button>

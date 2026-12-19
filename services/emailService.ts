@@ -25,7 +25,7 @@ export async function sendOTPEmail(email: string, code: string): Promise<boolean
                 html: `
           <div style="font-family: Arial, sans-serif; max-width: 600px; margin: 0 auto;">
             <div style="background: linear-gradient(135deg, #000000 0%, #1a1a1a 100%); padding: 40px; text-align: center;">
-              <h1 style="color: #50C913; margin: 0; font-size: 28px;">AMSquare Enterprise</h1>
+              <h1 style="color: #388849; margin: 0; font-size: 28px;">AMSquare Enterprise</h1>
               <p style="color: #ffffff; margin: 10px 0 0 0; font-size: 12px; letter-spacing: 2px;">ADVANCED AGENTIC MONEY MANAGEMENT</p>
             </div>
             <div style="background: #ffffff; padding: 40px; border: 1px solid #e5e5e5;">
@@ -33,7 +33,7 @@ export async function sendOTPEmail(email: string, code: string): Promise<boolean
               <p style="color: #666666; font-size: 16px; line-height: 1.6;">
                 Welcome to AMSquare! Use the verification code below to complete your authentication:
               </p>
-              <div style="background: #f5f5f5; border: 2px solid #50C913; border-radius: 12px; padding: 30px; text-align: center; margin: 30px 0;">
+              <div style="background: #f5f5f5; border: 2px solid #388849; border-radius: 12px; padding: 30px; text-align: center; margin: 30px 0;">
                 <p style="color: #666666; margin: 0 0 10px 0; font-size: 14px;">Your verification code is:</p>
                 <p style="color: #000000; font-size: 48px; font-weight: bold; letter-spacing: 8px; margin: 0; font-family: 'Courier New', monospace;">${code}</p>
               </div>
@@ -95,7 +95,7 @@ export async function sendInvitationEmail(
                 html: `
           <div style="font-family: Arial, sans-serif; max-width: 600px; margin: 0 auto;">
             <div style="background: linear-gradient(135deg, #000000 0%, #1a1a1a 100%); padding: 40px; text-align: center;">
-              <h1 style="color: #50C913; margin: 0; font-size: 28px;">AMSquare Enterprise</h1>
+              <h1 style="color: #388849; margin: 0; font-size: 28px;">AMSquare Enterprise</h1>
               <p style="color: #ffffff; margin: 10px 0 0 0; font-size: 12px; letter-spacing: 2px;">ADVANCED AGENTIC MONEY MANAGEMENT</p>
             </div>
             <div style="background: #ffffff; padding: 40px; border: 1px solid #e5e5e5;">
@@ -103,9 +103,9 @@ export async function sendInvitationEmail(
               <p style="color: #666666; font-size: 16px; line-height: 1.6;">
                 <strong>${inviterName}</strong> has invited you to join <strong>${businessName}</strong> on AMSquare Enterprise.
               </p>
-              <div style="background: #f5f5f5; border-left: 4px solid #50C913; padding: 20px; margin: 30px 0;">
+              <div style="background: #f5f5f5; border-left: 4px solid #388849; padding: 20px; margin: 30px 0;">
                 <p style="color: #000000; margin: 0 0 10px 0; font-size: 14px;"><strong>Your Access Level:</strong></p>
-                <p style="color: #50C913; font-size: 20px; font-weight: bold; margin: 0;">${accessLevel}</p>
+                <p style="color: #388849; font-size: 20px; font-weight: bold; margin: 0;">${accessLevel}</p>
               </div>
               <p style="color: #666666; font-size: 14px; line-height: 1.6; margin: 30px 0;">
                 Click the button below to accept your invitation and set up your account:
@@ -117,7 +117,7 @@ export async function sendInvitationEmail(
               </div>
               <p style="color: #999999; font-size: 12px; line-height: 1.6;">
                 If the button doesn't work, copy and paste this link into your browser:<br>
-                <a href="${acceptUrl}" style="color: #50C913; word-break: break-all;">${acceptUrl}</a>
+                <a href="${acceptUrl}" style="color: #388849; word-break: break-all;">${acceptUrl}</a>
               </p>
             </div>
             <div style="background: #f5f5f5; padding: 20px; text-align: center; border-top: 1px solid #e5e5e5;">

@@ -2,8 +2,13 @@
 import React, { useState, useEffect, useRef } from 'react';
 import { createAnalystChat } from '../../services/agentService';
 import { ChatMessage, AutomationRule, UserData, ChatSession, ManagedUser } from '../../types';
-import { Send, Share2, Search, Paperclip, Mic, ChevronRight, MessageSquarePlus, MoreHorizontal, X, File as FileIcon, Image as ImageIcon, Zap, Trash2, Loader2, UserPlus, Users, Check, FileText, Download, AlertCircle } from 'lucide-react';
+import { Send, Share2, Search, Paperclip, Mic, ChevronRight, MessageSquarePlus, MoreHorizontal, X, File as FileIcon, Image as ImageIcon, Zap, Trash2, Loader2, History, UserPlus, Users, Check, FileText, Download, AlertCircle } from 'lucide-react';
 import type { AgentChat, AgentChunk } from '../../services/agentService';
+import { useMutation, useQuery } from 'convex/react';
+import { api } from '../../convex/_generated/api';
+import { getSessionToken } from '../../utils/session';
+import { ChatId, StoredMessage, fromStored, historyFor, useChatAutosave, useImportLegacyChats } from '../../services/agentChats';
+import { useI18n } from '../../utils/i18n';
 
 interface AnalystViewProps {
     onAddRule?: (rule: AutomationRule) => void;
@@ -11,7 +16,6 @@ interface AnalystViewProps {
     staffList?: ManagedUser[]; // Available staff to add to chat
 }
 
-const STORAGE_KEY = 'amsquare_chat_history';
 
 // Internal component for rich text rendering
 const MessageContent = ({ text, isUser }: { text: string, isUser?: boolean }) => {
@@ -117,9 +121,9 @@ const ThinkingBubble = ({ text }: { text: string }) => (
     <div className="flex flex-col gap-2 max-w-[55%] animate-fade-in">
         <div className="bg-[#fafafa] border border-slate-100 shadow-sm rounded-2xl rounded-tl-none p-3 flex items-center gap-3 w-fit">
             <div className="flex gap-1.5">
-                <div className="w-1.5 h-1.5 bg-[#50C913] rounded-full animate-bounce"></div>
-                <div className="w-1.5 h-1.5 bg-[#50C913] rounded-full animate-bounce delay-100"></div>
-                <div className="w-1.5 h-1.5 bg-[#50C913] rounded-full animate-bounce delay-200"></div>
+                <div className="w-1.5 h-1.5 bg-[#388849] rounded-full animate-bounce"></div>
+                <div className="w-1.5 h-1.5 bg-[#388849] rounded-full animate-bounce delay-100"></div>
+                <div className="w-1.5 h-1.5 bg-[#388849] rounded-full animate-bounce delay-200"></div>
             </div>
         </div>
         <span className="text-[10px] font-semibold text-slate-400 ml-2 animate-pulse">{text}</span>
@@ -127,7 +131,9 @@ const ThinkingBubble = ({ text }: { text: string }) => (
 );
 
 // Artifact Component (Invoice/Report)
-const ArtifactCard = ({ type, title }: { type: 'invoice' | 'report', title: string }) => (
+const ArtifactCard = ({ type, title }: { type: 'invoice' | 'report', title: string }) => {
+  const { t } = useI18n();
+  return (
     <div className="bg-white border border-slate-200 rounded-xl p-4 my-2 shadow-sm max-w-sm">
         <div className="flex items-center gap-3 mb-3">
             <div className={`p-2 rounded-lg ${type === 'invoice' ? 'bg-blue-50 text-blue-600' : 'bg-green-50 text-green-600'}`}>
@@ -140,27 +146,36 @@ const ArtifactCard = ({ type, title }: { type: 'invoice' | 'report', title: stri
         </div>
         <div className="flex gap-2">
             <button className="flex-1 bg-black text-white text-xs font-bold py-2 rounded-lg hover:bg-slate-800 transition-colors">
-                {type === 'invoice' ? 'Send Now' : 'View Report'}
+                {type === 'invoice' ? t('Send Now') : t('View Report')}
             </button>
             <button className="flex-1 bg-white border border-slate-200 text-slate-700 text-xs font-bold py-2 rounded-lg hover:bg-slate-50 transition-colors flex items-center justify-center gap-2">
                 <Download className="w-3.5 h-3.5" /> PDF
             </button>
         </div>
     </div>
-);
+  );
+};
 
 export const AnalystView: React.FC<AnalystViewProps> = ({ onAddRule, userData, staffList }) => {
-  // Chat State
-  const [sessions, setSessions] = useState<ChatSession[]>([]);
-  const [activeSessionId, setActiveSessionId] = useState<string | null>(null);
+  const { t, locale } = useI18n();
+  const sessionToken = getSessionToken();
+  // Saved conversations live on the account (convex/agentChats.ts), per person and business.
+  const savedChats = useQuery(api.agentChats.list, sessionToken ? { sessionToken } : 'skip');
+  const removeChat = useMutation(api.agentChats.remove);
+  useImportLegacyChats(!!sessionToken);
+
+  const [activeSessionId, setActiveSessionId] = useState<ChatId | null>(null);
+  const [openingId, setOpeningId] = useState<ChatId | null>(null);
   const [searchQuery, setSearchQuery] = useState('');
-  
+  const [isHistoryOpen, setIsHistoryOpen] = useState(false);
+  const picked = useRef(false);
+
   // Current Session State
   const [messages, setMessages] = useState<ChatMessage[]>([]);
   const [participants, setParticipants] = useState<ManagedUser[]>([]);
   const [input, setInput] = useState('');
   const [isLoading, setIsLoading] = useState(false);
-  const [thinkingText, setThinkingText] = useState('Thinking...');
+  const [thinkingText, setThinkingText] = useState(t('Thinking...'));
   const [attachments, setAttachments] = useState<{file: File, preview: string, type: 'image' | 'file'}[]>([]);
   
   // UI State
@@ -170,112 +185,86 @@ export const AnalystView: React.FC<AnalystViewProps> = ({ onAddRule, userData, s
   const messagesEndRef = useRef<HTMLDivElement>(null);
   const fileInputRef = useRef<HTMLInputElement>(null);
 
-  // Load History on Mount
-  useEffect(() => {
-    const saved = localStorage.getItem(STORAGE_KEY);
-    if (saved) {
-        try {
-            // Drop the demo conversations older versions seeded into the history.
-            const parsed = (JSON.parse(saved) as ChatSession[]).filter(s => !String(s.id).startsWith('mock'));
-            setSessions(parsed);
-            if (parsed.length > 0) {
-                loadSession(parsed[0]);
-            } else {
-                createNewSession();
-            }
-        } catch (e) {
-            console.error("Failed to load chat history", e);
-            createNewSession();
-        }
-    } else {
-        createNewSession();
-    }
-  }, []); 
+  const agentConfig = () => ({
+    name: userData?.agentName,
+    personality: userData?.agentPersonality,
+    model: userData?.agentModel,
+    language: userData?.language,
+  });
 
+  const welcome = (): ChatMessage => {
+    const agentName = userData?.agentName || 'Ralph';
+    return {
+      id: 'welcome',
+      role: 'model',
+      senderName: agentName,
+      senderRole: 'CFO Agent',
+      text: t('agent.welcome', { name: userData?.firstName ? `, ${userData.firstName}` : '', agent: agentName }),
+      timestamp: new Date()
+    };
+  };
+
+  // The conversation being opened, read once from the server.
+  const opening = useQuery(api.agentChats.get, sessionToken && openingId ? { sessionToken, chatId: openingId } : 'skip');
   useEffect(() => {
-    if (!activeSessionId) return;
-    setSessions(prev => {
-        const updated = prev.map(s => {
-            if (s.id === activeSessionId) {
-                const lastMsg = messages[messages.length - 1];
-                return {
-                    ...s,
-                    messages: messages,
-                    participants: participants, // Save participants
-                    preview: lastMsg ? (lastMsg.text.slice(0, 50) + (lastMsg.text.length > 50 ? '...' : '')) : 'New Conversation',
-                    updatedAt: Date.now()
-                };
-            }
-            return s;
-        });
-        const sorted = updated.sort((a, b) => b.updatedAt - a.updatedAt);
-        localStorage.setItem(STORAGE_KEY, JSON.stringify(sorted));
-        return sorted;
-    });
-  }, [messages, activeSessionId, participants]);
+    if (!openingId || opening === undefined) return;
+    if (opening) {
+      const restored = fromStored(opening.messages as StoredMessage[]);
+      setMessages(restored);
+      chatSession.current = createAnalystChat(agentConfig(), historyFor(restored));
+      setActiveSessionId(opening._id);
+    } else {
+      createNewSession();
+    }
+    setOpeningId(null);
+  }, [opening, openingId]);
+
+  // Opens the latest conversation the first time the list arrives.
+  useEffect(() => {
+    if (picked.current || savedChats === undefined) return;
+    picked.current = true;
+    if (savedChats.length > 0) loadSession(savedChats[0]._id);
+    else createNewSession();
+  }, [savedChats]);
+
+  useChatAutosave(activeSessionId, messages, (id) => setActiveSessionId(id), isLoading);
 
   useEffect(() => {
     messagesEndRef.current?.scrollIntoView({ behavior: 'smooth' });
   }, [messages, attachments, isLoading]);
 
-  // Re-initialize Gemini Chat when switching sessions or user config changes
+  // A new agent config (name, personality, language) applies from the next message, keeping what was said.
   useEffect(() => {
-    chatSession.current = createAnalystChat({
-        name: userData?.agentName,
-        personality: userData?.agentPersonality,
-        model: userData?.agentModel,
-    }); 
-  }, [activeSessionId, userData, staffList]);
+    if (chatSession.current) chatSession.current = createAnalystChat(agentConfig(), historyFor(messages));
+  }, [userData?.agentName, userData?.agentPersonality, userData?.agentModel, userData?.language]);
 
   const createNewSession = () => {
-      const newId = Date.now().toString();
-      const agentName = userData?.agentName || 'Ralph';
-      const welcomeMsg: ChatMessage = {
-        id: 'welcome',
-        role: 'model',
-        senderName: agentName,
-        senderRole: 'CFO Agent',
-        text: `Hello${userData?.firstName ? `, ${userData.firstName}` : ''}! I'm ${agentName}, your financial agent. I can see this business's transactions, invoices, services and team in AMSquare. What would you like to look at?`,
-        timestamp: new Date()
-      };
-      
-      const newSession: ChatSession = {
-          id: newId,
-          title: 'New Conversation',
-          preview: 'Start chatting...',
-          updatedAt: Date.now(),
-          messages: [welcomeMsg],
-          participants: []
-      };
-
-      setSessions(prev => [newSession, ...prev]);
-      setActiveSessionId(newId);
-      setMessages([welcomeMsg]);
+      setActiveSessionId(null);
+      setOpeningId(null);
+      chatSession.current = createAnalystChat(agentConfig());
+      setMessages([welcome()]);
       setParticipants([]);
       setInput('');
       setAttachments([]);
+      setIsHistoryOpen(false);
   };
 
-  const loadSession = (session: ChatSession) => {
-      setActiveSessionId(session.id);
-      setMessages(session.messages);
-      setParticipants(session.participants || []);
+  const loadSession = (id: ChatId) => {
+      if (id === activeSessionId) { setIsHistoryOpen(false); return; }
+      setOpeningId(id);
+      setParticipants([]);
       setInput('');
       setAttachments([]);
+      setIsHistoryOpen(false);
   };
 
-  const deleteSession = (e: React.MouseEvent, id: string) => {
+  const deleteSession = (e: React.MouseEvent, id: ChatId) => {
       e.stopPropagation();
-      const newSessions = sessions.filter(s => s.id !== id);
-      setSessions(newSessions);
-      localStorage.setItem(STORAGE_KEY, JSON.stringify(newSessions));
-      
+      if (sessionToken) removeChat({ sessionToken, chatId: id }).catch((err) => console.error(err));
       if (activeSessionId === id) {
-          if (newSessions.length > 0) {
-              loadSession(newSessions[0]);
-          } else {
-              createNewSession();
-          }
+          const next = savedChats?.find((c) => c._id !== id);
+          if (next) loadSession(next._id);
+          else createNewSession();
       }
   };
 
@@ -358,12 +347,7 @@ export const AnalystView: React.FC<AnalystViewProps> = ({ onAddRule, userData, s
 
     setMessages(prev => [...prev, userMsg]);
     
-    setSessions(prev => prev.map(s => {
-        if (s.id === activeSessionId && s.messages.length <= 1) {
-            return { ...s, title: textToSend.slice(0, 30) };
-        }
-        return s;
-    }));
+
 
     setInput('');
     const currentAttachments = [...attachments];
@@ -603,34 +587,44 @@ export const AnalystView: React.FC<AnalystViewProps> = ({ onAddRule, userData, s
   };
 
   const quickActions = [
-    "Forecast next quarter revenue",
-    "Create rule: Save 5% of all income",
-    "2026 tax liability estimation"
+    t("Forecast next quarter revenue"),
+    t("Create rule: Save 5% of all income"),
+    t("{year} tax liability estimation", { year: new Date().getFullYear() })
   ];
 
-  const filteredSessions = sessions.filter(session => 
+  const filteredSessions = (savedChats ?? []).filter(session => 
     (session.title?.toLowerCase() || '').includes(searchQuery.toLowerCase()) || 
     (session.preview?.toLowerCase() || '').includes(searchQuery.toLowerCase())
   );
 
+  // "14:05" today, "Yesterday", or a short date.
+  const when = (ms: number) => {
+    const d = new Date(ms);
+    const now = new Date();
+    if (d.toDateString() === now.toDateString()) return d.toLocaleTimeString(locale, { hour: '2-digit', minute: '2-digit' });
+    const y = new Date(now); y.setDate(now.getDate() - 1);
+    if (d.toDateString() === y.toDateString()) return t('Yesterday');
+    return d.toLocaleDateString(locale, { day: 'numeric', month: 'short' });
+  };
+
   const availableStaff = staffList?.filter(s => !participants.find(p => p.id === s.id)) || [];
 
   return (
-    <div className="h-full flex gap-5 pb-5">
+    <div className="h-full flex gap-5 pb-2 lg:pb-5 min-h-0">
       {/* Main Chat Panel - 2/3 Width */}
-      <div className="w-2/3 flex flex-col bg-white rounded-[32px] shadow-sm border border-slate-100 overflow-hidden relative">
-        <div className="px-8 py-6 flex items-center justify-between border-b border-slate-50 shrink-0">
+      <div className="w-full lg:w-2/3 flex flex-col bg-white rounded-3xl lg:rounded-[32px] shadow-sm border border-slate-100 overflow-hidden relative min-h-0">
+        <div className="px-4 py-4 lg:px-8 lg:py-6 flex items-center justify-between border-b border-slate-50 shrink-0">
           <div className="flex items-center gap-4">
-            <div className="w-10 h-10 flex items-center justify-center text-[#50C913]">
+            <div className="w-10 h-10 flex items-center justify-center text-[#388849]">
               <Share2 className="w-8 h-8" />
             </div>
             <div>
               <h2 className="text-xl font-bold text-slate-900 leading-none flex items-center gap-2">
-                  {participants.length > 0 ? 'Financial Room' : (userData?.agentName || 'Ralph')}
+                  {participants.length > 0 ? t('Financial Room') : (userData?.agentName || 'Ralph')}
                   {participants.length > 0 && <span className="text-[10px] bg-slate-100 px-2 py-0.5 rounded-full text-slate-500">{participants.length + 2} Members</span>}
               </h2>
               <div className="flex items-center gap-2 mt-1">
-                  <p className="text-xs font-semibold text-slate-500">CFO agent</p>
+                  <p className="text-xs font-semibold text-slate-500">{t('CFO agent')}</p>
                   {participants.length > 0 && (
                       <div className="flex -space-x-1.5">
                           {participants.map(p => (
@@ -646,14 +640,14 @@ export const AnalystView: React.FC<AnalystViewProps> = ({ onAddRule, userData, s
                 <button 
                     onClick={() => setIsAddMemberOpen(!isAddMemberOpen)}
                     className="p-2 text-slate-500 hover:text-black hover:bg-slate-50 rounded-lg transition-colors flex items-center gap-2"
-                    title="Add Staff to Chat"
+                    title={t('Add Staff to Chat')}
                 >
                     <UserPlus className="w-5 h-5" />
                 </button>
                 {isAddMemberOpen && (
                     <div className="absolute right-0 top-12 w-64 bg-white rounded-xl shadow-xl border border-slate-100 z-50 animate-fade-in p-2">
                         <div className="px-3 py-2 border-b border-slate-50 mb-1">
-                            <span className="text-[10px] font-bold text-slate-400 uppercase">Add to Room</span>
+                            <span className="text-[10px] font-bold text-slate-400 uppercase">{t('Add to Room')}</span>
                         </div>
                         <div className="max-h-60 overflow-y-auto space-y-1">
                             {availableStaff.length > 0 ? availableStaff.map(staff => (
@@ -670,29 +664,39 @@ export const AnalystView: React.FC<AnalystViewProps> = ({ onAddRule, userData, s
                                     <PlusIcon />
                                 </button>
                             )) : (
-                                <div className="p-4 text-center text-slate-400 text-xs">No active staff available.</div>
+                                <div className="p-4 text-center text-slate-400 text-xs">{t('No active staff available.')}</div>
                             )}
                         </div>
                     </div>
                 )}
             </div>
             <button 
+                onClick={() => setIsHistoryOpen(true)}
+                className="lg:hidden p-2 text-slate-900 hover:bg-slate-50 rounded-lg transition-colors"
+                title={t('Chat History')}
+            >
+                <History className="w-5 h-5" />
+            </button>
+            <button
                 onClick={createNewSession}
                 className="p-2 text-slate-900 hover:bg-slate-50 rounded-lg transition-colors"
-                title="New Chat"
+                title={t('New Chat')}
             >
                 <MessageSquarePlus className="w-6 h-6" />
             </button>
           </div>
         </div>
 
-        <div className="flex-1 overflow-y-auto px-8 pt-8 pb-4 space-y-8 scrollbar-none">
-          {messages.map((msg) => (
+        <div className="flex-1 overflow-y-auto px-4 lg:px-8 pt-6 lg:pt-8 pb-4 space-y-6 lg:space-y-8 scrollbar-none">
+          {openingId && (
+            <div className="flex items-center justify-center py-10 text-xs text-slate-400 gap-2"><Loader2 className="w-3.5 h-3.5 animate-spin" /> {t('Opening conversation')}</div>
+          )}
+          {!openingId && messages.map((msg) => (
             <div key={msg.id} className={`flex ${msg.role === 'user' ? 'justify-end' : 'justify-start'}`}>
               <div className={`${
                 msg.role === 'user' 
-                ? 'bg-black text-white shadow-md rounded-br-none max-w-[48%]' 
-                : 'bg-[#fafafa] border border-slate-100 shadow-sm rounded-tl-none max-w-[55%]'
+                ? 'bg-black text-white shadow-md rounded-br-none max-w-[85%] lg:max-w-[60%]' 
+                : 'bg-[#fafafa] border border-slate-100 shadow-sm rounded-tl-none max-w-[92%] lg:max-w-[70%]'
               } rounded-2xl p-4 relative group`}>
                 
                 {/* Sender Label */}
@@ -701,10 +705,10 @@ export const AnalystView: React.FC<AnalystViewProps> = ({ onAddRule, userData, s
                         {msg.senderAvatar ? (
                             <img src={msg.senderAvatar} className="w-5 h-5 rounded-full" />
                         ) : (
-                            <div className="w-5 h-5 flex items-center justify-center text-[#50C913] bg-black/5 rounded-full"><Share2 className="w-3 h-3" /></div>
+                            <div className="w-5 h-5 flex items-center justify-center text-[#388849] bg-black/5 rounded-full"><Share2 className="w-3 h-3" /></div>
                         )}
                         <span className="text-xs font-bold text-slate-900">{msg.senderName || userData?.agentName}</span>
-                        <span className="text-[10px] text-slate-400 bg-white border border-slate-200 px-1.5 rounded">{msg.senderRole || 'Agent'}</span>
+                        <span className="text-[10px] text-slate-400 bg-white border border-slate-200 px-1.5 rounded">{t(msg.senderRole || 'Agent')}</span>
                     </div>
                 )}
 
@@ -726,7 +730,7 @@ export const AnalystView: React.FC<AnalystViewProps> = ({ onAddRule, userData, s
                                 <UserPlus className="w-4 h-4" />
                             </div>
                             <div>
-                                <p className="text-sm font-bold text-slate-900">Add Staff Member?</p>
+                                <p className="text-sm font-bold text-slate-900">{t('Add Staff Member?')}</p>
                                 <p className="text-xs text-slate-500">Ralph suggests adding {msg.requestData.name} ({msg.requestData.role}) to this chat.</p>
                             </div>
                         </div>
@@ -734,15 +738,15 @@ export const AnalystView: React.FC<AnalystViewProps> = ({ onAddRule, userData, s
                             <div className="flex gap-2">
                                 <button 
                                     onClick={() => handleApproveStaffAdd(msg.id, msg.requestData)}
-                                    className="flex-1 bg-[#50C913] hover:bg-[#44ab10] text-black text-xs font-bold py-2 rounded-lg transition-colors"
+                                    className="flex-1 bg-[#388849] hover:bg-[#2f7440] text-white text-xs font-bold py-2 rounded-lg transition-colors"
                                 >
-                                    Approve
+                                    {t('Approve')}
                                 </button>
                                 <button 
                                     onClick={() => handleDenyStaffAdd(msg.id)}
                                     className="flex-1 bg-slate-100 hover:bg-slate-200 text-slate-700 text-xs font-bold py-2 rounded-lg transition-colors"
                                 >
-                                    Deny
+                                    {t('Deny')}
                                 </button>
                             </div>
                         ) : (
@@ -758,7 +762,7 @@ export const AnalystView: React.FC<AnalystViewProps> = ({ onAddRule, userData, s
                         msg.text.includes('have prepared the invoice') ? (
                             <ArtifactCard type="invoice" title={`Invoice for ${userData?.businessName || 'Client'}`} />
                         ) : msg.text.includes('generated report') ? (
-                            <ArtifactCard type="report" title="Financial Report" />
+                            <ArtifactCard type="report" title={t('Financial Report')} />
                         ) : (
                             <MessageContent text={msg.text} isUser={msg.role === 'user'} />
                         )
@@ -785,19 +789,19 @@ export const AnalystView: React.FC<AnalystViewProps> = ({ onAddRule, userData, s
         </div>
         
         {/* Input Area (Similar to previous, abbreviated for brevity) */}
-        <div className="px-8 pb-8 shrink-0 bg-white relative z-10">
+        <div className="px-4 pb-4 lg:px-8 lg:pb-8 shrink-0 bg-white relative z-10">
             {messages.length < 2 && attachments.length === 0 && !isLoading && (
                 <div className="flex gap-3 pb-3 overflow-x-auto scrollbar-none">
                     {quickActions.map((action, i) => (
                     <button 
                         key={i}
                         onClick={() => handleSend(action)}
-                        className="flex items-center justify-between gap-3 bg-white border border-slate-100 px-5 py-3 rounded-[18px] hover:border-[#50C913] hover:shadow-md transition-all group whitespace-nowrap min-w-[220px]"
+                        className="flex items-center justify-between gap-3 bg-white border border-slate-100 px-5 py-3 rounded-[18px] hover:border-[#388849] hover:shadow-md transition-all group whitespace-nowrap min-w-[220px]"
                     >
-                         {action.includes('Create rule') && <Zap className="w-3.5 h-3.5 text-[#50C913]" />}
+                         {action === t('Create rule: Save 5% of all income') && <Zap className="w-3.5 h-3.5 text-[#388849]" />}
                         <span className="text-[13px] font-bold text-slate-800 truncate">{action}</span>
                         <div className="w-5 h-5 flex items-center justify-center shrink-0">
-                        <ChevronRight className="w-4 h-4 text-[#50C913] group-hover:translate-x-1 transition-transform" />
+                        <ChevronRight className="w-4 h-4 text-[#388849] group-hover:translate-x-1 transition-transform" />
                         </div>
                     </button>
                     ))}
@@ -827,10 +831,10 @@ export const AnalystView: React.FC<AnalystViewProps> = ({ onAddRule, userData, s
                     ))}
                     <button 
                         onClick={() => fileInputRef.current?.click()}
-                        className="w-24 h-24 rounded-xl border-2 border-dashed border-slate-200 hover:border-[#50C913] hover:bg-[#50C913]/5 flex flex-col items-center justify-center gap-1 transition-all shrink-0"
+                        className="w-24 h-24 rounded-xl border-2 border-dashed border-slate-200 hover:border-[#388849] hover:bg-[#388849]/5 flex flex-col items-center justify-center gap-1 transition-all shrink-0"
                     >
                         <PlusIcon />
-                        <span className="text-[10px] font-bold text-slate-400">Add</span>
+                        <span className="text-[10px] font-bold text-slate-400">{t('Add')}</span>
                     </button>
                 </div>
             )}
@@ -848,7 +852,7 @@ export const AnalystView: React.FC<AnalystViewProps> = ({ onAddRule, userData, s
                 <button 
                     onClick={() => fileInputRef.current?.click()}
                     className={`w-12 h-12 flex items-center justify-center rounded-xl transition-colors shrink-0 ${
-                        attachments.length > 0 ? 'bg-[#50C913] text-black shadow-md' : 'bg-white border border-slate-200 shadow-sm hover:bg-slate-50 text-slate-900'
+                        attachments.length > 0 ? 'bg-[#388849] text-white shadow-md' : 'bg-white border border-slate-200 shadow-sm hover:bg-slate-50 text-slate-900'
                     }`}
                 >
                     <Paperclip className="w-5 h-5" />
@@ -858,14 +862,14 @@ export const AnalystView: React.FC<AnalystViewProps> = ({ onAddRule, userData, s
                         value={input}
                         onChange={(e) => setInput(e.target.value)}
                         onKeyDown={handleKeyDown}
-                        placeholder={participants.length > 0 ? `Message the room (@${participants[0]?.name.split(' ')[0]}...)` : (attachments.length > 0 ? "Ask questions about these files..." : "Ask for expense analysis, tax prediction or automations..")}
+                        placeholder={participants.length > 0 ? t('Message the room (@{name}...)', { name: participants[0]?.name.split(' ')[0] }) : (attachments.length > 0 ? t('Ask questions about these files...') : t('Ask for expense analysis, tax prediction or automations...'))}
                         className="w-full bg-white border border-slate-200 shadow-sm rounded-full pl-12 pr-14 py-3.5 text-sm font-medium text-slate-800 focus:outline-none focus:ring-1 focus:ring-slate-300 transition-all placeholder:text-slate-400"
                     />
                     <Mic className="absolute left-4 top-1/2 -translate-y-1/2 w-4 h-4 text-slate-900 cursor-pointer" />
                     <button 
                         onClick={() => handleSend()}
                         disabled={(!input.trim() && attachments.length === 0) || isLoading}
-                        className="absolute right-4 top-1/2 -translate-y-1/2 text-slate-900 hover:text-[#50C913] disabled:opacity-30 transition-colors"
+                        className="absolute right-4 top-1/2 -translate-y-1/2 text-slate-900 hover:text-[#388849] disabled:opacity-30 transition-colors"
                     >
                     <Send className="w-5 h-5" />
                     </button>
@@ -875,41 +879,50 @@ export const AnalystView: React.FC<AnalystViewProps> = ({ onAddRule, userData, s
       </div>
 
       {/* Right Panels (Chat History & Suggestions) - 1/3 Width */}
-      <div className="w-1/3 flex flex-col gap-[10px] h-full overflow-hidden">
+      {isHistoryOpen && <div className="fixed inset-0 z-40 bg-black/40 lg:hidden" onClick={() => setIsHistoryOpen(false)} />}
+      <div className={`${isHistoryOpen ? 'fixed inset-y-0 right-0 z-50 w-[88%] max-w-sm bg-[#F2F2F2] p-4 shadow-2xl flex animate-slide-left' : 'hidden'} lg:static lg:z-auto lg:w-1/3 lg:max-w-none lg:bg-transparent lg:p-0 lg:shadow-none lg:flex flex-col gap-[10px] h-full overflow-hidden`}>
         <div className="flex flex-col min-h-0">
           <div className="flex items-center justify-between mb-4 px-1">
-             <h3 className="text-xl font-bold text-slate-900 tracking-tight">Chat History</h3>
-             <button onClick={createNewSession} className="text-xs font-bold text-[#50C913] hover:text-black transition-colors">
-                 New Chat
-             </button>
+             <h3 className="text-xl font-bold text-slate-900 tracking-tight">{t('Chat History')}</h3>
+             <div className="flex items-center gap-3">
+               <button onClick={createNewSession} className="text-xs font-bold text-[#388849] hover:text-black transition-colors">
+                   {t('New Chat')}
+               </button>
+               <button onClick={() => setIsHistoryOpen(false)} className="lg:hidden p-1.5 rounded-lg text-slate-500 hover:bg-white" title={t('Close')}>
+                   <X className="w-4 h-4" />
+               </button>
+             </div>
           </div>
           <div className="relative mb-4">
             <Search className="absolute left-4 top-1/2 -translate-y-1/2 w-4 h-4 text-slate-400" />
             <input 
               type="text" 
-              placeholder="Search chats..." 
+              placeholder={t('Search chats...')} 
               value={searchQuery}
               onChange={(e) => setSearchQuery(e.target.value)}
               className="w-full bg-white border border-slate-200 rounded-xl pl-10 pr-4 py-3 text-sm font-medium shadow-sm focus:ring-1 focus:ring-slate-300 transition-all focus:outline-none"
             />
           </div>
           <div className="flex-1 overflow-y-auto scrollbar-none space-y-3 pr-1 pb-2">
-            {filteredSessions.length > 0 ? filteredSessions.map(chat => (
+            {savedChats === undefined ? (
+                <div className="p-6 flex items-center justify-center text-slate-400 text-xs gap-2"><Loader2 className="w-3.5 h-3.5 animate-spin" /> {t('Loading conversations')}</div>
+            ) : filteredSessions.length > 0 ? filteredSessions.map(chat => (
               <div 
-                key={chat.id} 
-                onClick={() => loadSession(chat)}
+                key={chat._id} 
+                onClick={() => loadSession(chat._id)}
                 className={`p-5 rounded-[20px] relative transition-all cursor-pointer group ${
-                  chat.id === activeSessionId 
-                  ? 'bg-white ring-1 ring-[#50C913]/10 shadow-sm' 
+                  chat._id === activeSessionId 
+                  ? 'bg-white ring-1 ring-[#388849]/10 shadow-sm' 
                   : 'bg-white/40 hover:bg-white border border-transparent hover:shadow-sm'
                 }`}
               >
-                {chat.id === activeSessionId && <div className="absolute left-0 top-5 bottom-5 w-1 bg-[#50C913] rounded-r-full" />}
+                {chat._id === activeSessionId && <div className="absolute left-0 top-5 bottom-5 w-1 bg-[#388849] rounded-r-full" />}
                 <div className="flex justify-between items-start mb-1">
-                  <h4 className="font-bold text-slate-900 text-[14px] truncate pr-4 max-w-[180px]">{chat.title || 'New Chat'}</h4>
+                  <h4 className="font-bold text-slate-900 text-[14px] truncate pr-4 max-w-[180px]">{chat.title || t('New Chat')}</h4>
                   <button 
-                    onClick={(e) => deleteSession(e, chat.id)}
-                    className="text-slate-400 hover:text-red-500 shrink-0 opacity-0 group-hover:opacity-100 transition-all"
+                    onClick={(e) => deleteSession(e, chat._id)}
+                    title={t('Delete conversation')}
+                    className="text-slate-400 hover:text-red-500 shrink-0 lg:opacity-0 lg:group-hover:opacity-100 transition-all"
                   >
                       <Trash2 className="w-3.5 h-3.5" />
                   </button>
@@ -917,35 +930,24 @@ export const AnalystView: React.FC<AnalystViewProps> = ({ onAddRule, userData, s
                 <div className="flex justify-between items-center mt-1">
                   <p className="text-[12px] text-slate-500 font-medium truncate max-w-[160px]">{chat.preview}</p>
                   <span className="text-[10px] text-slate-400 font-bold whitespace-nowrap">
-                      {new Date(chat.updatedAt).toLocaleTimeString([], {hour: '2-digit', minute:'2-digit'})}
+                      {when(chat.updatedAt)}
                   </span>
                 </div>
-                {/* Participant Icons in History Card */}
-                {chat.participants && chat.participants.length > 0 && (
-                    <div className="flex -space-x-1 mt-3">
-                        {chat.participants.slice(0,3).map(p => (
-                            <img key={p.id} src={p.avatar} className="w-4 h-4 rounded-full border border-white" />
-                        ))}
-                        {chat.participants.length > 3 && (
-                            <div className="w-4 h-4 rounded-full bg-slate-100 border border-white text-[8px] flex items-center justify-center text-slate-500">+{chat.participants.length - 3}</div>
-                        )}
-                    </div>
-                )}
               </div>
             )) : (
                 <div className="p-8 text-center text-slate-400 border border-dashed border-slate-200 rounded-2xl bg-white/40">
-                    <p className="text-sm">No chats found.</p>
+                    <p className="text-sm">{searchQuery ? t('No chats found.') : t('Your conversations with Ralph are saved here.')}</p>
                 </div>
             )}
           </div>
         </div>
 
         <div className="shrink-0">
-          <h3 className="text-xl font-bold text-slate-900 tracking-tight mb-4 px-1">{userData?.agentName || 'Ralph'}'s key suggestions</h3>
+          <h3 className="text-xl font-bold text-slate-900 tracking-tight mb-4 px-1">{t("{agent}'s key suggestions", { agent: userData?.agentName || 'Ralph' })}</h3>
           <div className="space-y-3">
             {[
-              "Quarterly net revenue analysis",
-              "2026 tax liability estimation"
+              t("Quarterly net revenue analysis"),
+              t("{year} tax liability estimation", { year: new Date().getFullYear() })
             ].map((sug, i) => (
               <button 
                 key={i}
@@ -953,7 +955,7 @@ export const AnalystView: React.FC<AnalystViewProps> = ({ onAddRule, userData, s
                 className="w-full flex items-center justify-between p-5 bg-white rounded-[20px] shadow-sm hover:shadow-md transition-all group border border-slate-50"
               >
                 <span className="text-sm font-bold text-slate-800 text-left">{sug}</span>
-                <ChevronRight className="w-4 h-4 text-[#50C913] group-hover:translate-x-1 transition-transform shrink-0" />
+                <ChevronRight className="w-4 h-4 text-[#388849] group-hover:translate-x-1 transition-transform shrink-0" />
               </button>
             ))}
           </div>

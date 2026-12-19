@@ -20,7 +20,7 @@ type IncomingMessage = { role: "user" | "assistant"; content: string | Part[] };
 type AgentRequest = {
   sessionToken?: string;
   kind?: "chat" | "report";
-  agent?: { name?: string; personality?: string; model?: string };
+  agent?: { name?: string; personality?: string; model?: string; language?: string };
   messages?: IncomingMessage[];
   topic?: string;
 };
@@ -126,6 +126,7 @@ export async function POST(request: Request): Promise<Response> {
     system = buildChatSystemPrompt({
       name: body.agent?.name?.slice(0, 60),
       personality: body.agent?.personality?.slice(0, 40),
+      language: body.agent?.language === "French" ? "French" : "English",
       context,
     });
   }

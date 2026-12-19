@@ -5,6 +5,9 @@ import { Settings, Image, Globe, Lock, Bell, ChevronRight, Check, Shield, Smartp
 import { useMutation } from 'convex/react';
 import { api } from '../../convex/_generated/api';
 import { getSessionToken } from '../../utils/session';
+import { LANGUAGES, langOf, rememberLang, useI18n } from '../../utils/i18n';
+import { applyTheme } from '../../utils/theme';
+import { CURRENCIES } from '../../convex/lib/currency';
 
 interface SettingsViewProps {
     userData?: UserData;
@@ -18,7 +21,7 @@ interface SettingsViewProps {
 }
 
 const COLOR_SWATCHES = [
-    '#50C913', // Green (Default)
+    '#388849', // Green (Default)
     '#3B82F6', // Blue
     '#F97316', // Orange
     '#8B5CF6', // Purple
@@ -27,9 +30,7 @@ const COLOR_SWATCHES = [
     '#14B8A6', // Teal
 ];
 
-const LANGUAGES = [
-    'English', 'Spanish', 'French', 'German', 'Chinese', 'Japanese', 'Russian', 'Arabic', 'Portuguese', 'Hindi', 'Italian', 'Korean', 'Dutch', 'Turkish'
-];
+
 
 const PERSONALITIES = [
     'Professional', 'Relaxed', 'Cool', 'Strict', 'Friendly', 'Ghetto', 'Illiterate', 'Pirate', 'Shakespearean'
@@ -77,9 +78,11 @@ export const SettingsView: React.FC<SettingsViewProps> = ({
     onBankDisconnect
 }) => {
     const [activeTab, setActiveTab] = useState<'main' | 'branding' | 'agent' | 'admin' | 'security' | 'connectors' | 'api'>(initialTab);
+    const { t } = useI18n();
+    const canEditBusiness = userData?.userType === 'main' || userData?.accessLevel === 'Admin';
 
     // Local State
-    const [primaryColor, setPrimaryColor] = useState('#50C913');
+    const [primaryColor, setPrimaryColor] = useState('#388849');
     const [agentName, setAgentName] = useState(userData?.agentName || 'Ralph');
     const [agentPersonality, setAgentPersonality] = useState(userData?.agentPersonality || 'Professional');
     const [agentModel, setAgentModel] = useState(userData?.agentModel || 'Flash');
@@ -152,12 +155,6 @@ export const SettingsView: React.FC<SettingsViewProps> = ({
                 setLegalDetails(merged);
             }
 
-            // Apply Theme Functional Logic
-            if (userData.theme === 'dark') {
-                applyDarkMode(true);
-            } else {
-                applyDarkMode(false);
-            }
         }
     }, [userData]);
 
@@ -167,61 +164,9 @@ export const SettingsView: React.FC<SettingsViewProps> = ({
         }
     };
 
-    const applyDarkMode = (enable: boolean) => {
-        // Functional implementation of dark mode via style injection
-        const styleId = 'amsquare-dark-mode';
-        let styleTag = document.getElementById(styleId);
-
-        if (enable) {
-            if (!styleTag) {
-                styleTag = document.createElement('style');
-                styleTag.id = styleId;
-                styleTag.innerHTML = `
-                    body, .bg-white, .bg-\\[\\#f5f5f5\\] { background-color: #171717 !important; color: #e5e5e5 !important; }
-                    .text-slate-900, .text-slate-800 { color: #ffffff !important; }
-                    .text-slate-500, .text-slate-600, .text-slate-700 { color: #a3a3a3 !important; }
-                    .border-slate-100, .border-slate-200, .border-slate-300 { border-color: #262626 !important; }
-                    .bg-slate-50, .bg-slate-100, .bg-slate-200 { background-color: #262626 !important; }
-                    
-                    /* Inputs & Search Bars - Light Gray Border in Dark Mode */
-                    input, select, textarea { 
-                        background-color: #262626 !important; 
-                        color: white !important; 
-                        border: 1.5px solid #525252 !important; 
-                    }
-                    input::placeholder { color: #737373 !important; }
-                    
-                    .shadow-sm, .shadow-md, .shadow-lg, .shadow-xl { box-shadow: none !important; }
-
-                    /* Blue Elements -> Gray */
-                    .text-blue-600, .text-blue-700, .text-blue-800, .text-blue-900 { color: #a3a3a3 !important; }
-                    .bg-blue-50, .bg-blue-100 { background-color: #262626 !important; border-color: #404040 !important; }
-                    .border-blue-100 { border-color: #404040 !important; }
-
-                    /* Chat Box Darkening */
-                    .bg-\\[\\#fafafa\\] { background-color: #262626 !important; border-color: #404040 !important; }
-
-                    /* Settings Hover -> Black */
-                    .hover\\:bg-slate-50:hover { background-color: #000000 !important; }
-
-                    /* Floating Agent Button -> Black */
-                    .bg-\\[\\#171717\\] { background-color: #000000 !important; border: 1px solid #333 !important; }
-
-                    /* Report Headers -> Black */
-                    .bg-slate-50\\/50 { background-color: #000000 !important; }
-                `;
-                document.head.appendChild(styleTag);
-            }
-        } else {
-            if (styleTag) {
-                styleTag.remove();
-            }
-        }
-    };
-
     const handleThemeChange = (theme: 'light' | 'dark') => {
+        applyTheme(theme);
         handleUpdate({ theme });
-        applyDarkMode(theme === 'dark');
     };
 
     const handleColorChange = (color: string) => {
@@ -333,42 +278,59 @@ export const SettingsView: React.FC<SettingsViewProps> = ({
     const renderBrandingSettings = () => (
         <div className="bg-white rounded-2xl border border-slate-200 shadow-sm overflow-hidden animate-slide-left">
             <div className="p-6 border-b border-slate-100 bg-slate-50/50">
-                <h2 className="text-base font-bold text-slate-900">Branding & Appearance</h2>
-                <p className="text-xs text-slate-500 mt-1">Customize look, feel, and localization.</p>
+                <h2 className="text-base font-bold text-slate-900">{t('Branding & Appearance')}</h2>
+                <p className="text-xs text-slate-500 mt-1">{t('Customize look, feel, and localization.')}</p>
             </div>
             <div className="p-6 space-y-8">
                 <div className="grid grid-cols-1 md:grid-cols-2 gap-8">
                     <div>
-                        <label className="block text-xs font-bold text-slate-700 mb-3 uppercase">Theme</label>
+                        <label className="block text-xs font-bold text-slate-700 mb-3 uppercase">{t('Theme')}</label>
                         <div className="flex gap-3 bg-slate-50 p-1.5 rounded-xl border border-slate-200 inline-flex">
                             <button
                                 onClick={() => handleThemeChange('light')}
                                 className={`px-4 py-2 rounded-lg text-xs font-bold transition-all ${userData?.theme !== 'dark' ? 'bg-white shadow-sm text-black' : 'text-slate-500 hover:text-slate-700'}`}
                             >
-                                Bright Mode
+                                {t('Bright Mode')}
                             </button>
                             <button
                                 onClick={() => handleThemeChange('dark')}
                                 className={`px-4 py-2 rounded-lg text-xs font-bold transition-all ${userData?.theme === 'dark' ? 'bg-black shadow-sm text-white' : 'text-slate-500 hover:text-slate-700'}`}
                             >
-                                Dark Mode
+                                {t('Dark Mode')}
                             </button>
                         </div>
                     </div>
                     <div>
-                        <label className="block text-xs font-bold text-slate-700 mb-3 uppercase">Language</label>
+                        <label className="block text-xs font-bold text-slate-700 mb-3 uppercase">{t('Language')}</label>
                         <div className="relative group">
                             <Globe className="absolute left-4 top-1/2 -translate-y-1/2 w-4 h-4 text-slate-400" />
                             <select
-                                value={userData?.language || 'English'}
-                                onChange={(e) => handleUpdate({ language: e.target.value })}
+                                value={langOf(userData?.language) === 'fr' ? 'French' : 'English'}
+                                onChange={(e) => { rememberLang(langOf(e.target.value)); handleUpdate({ language: e.target.value }); }}
                                 className="w-full pl-11 pr-10 py-3 rounded-xl border border-slate-200 bg-white text-slate-700 font-medium focus:outline-none focus:border-black appearance-none cursor-pointer shadow-sm transition-all"
                             >
-                                {LANGUAGES.map(lang => <option key={lang} value={lang}>{lang}</option>)}
+                                {LANGUAGES.map(l => <option key={l.value} value={l.value}>{l.label}</option>)}
                             </select>
                             <ChevronDown className="absolute right-4 top-1/2 -translate-y-1/2 w-4 h-4 text-slate-400 pointer-events-none" />
                         </div>
                     </div>
+                    {canEditBusiness && (
+                        <div>
+                            <label className="block text-xs font-bold text-slate-700 mb-3 uppercase">{t('Currency')}</label>
+                            <div className="relative group">
+                                <Wallet className="absolute left-4 top-1/2 -translate-y-1/2 w-4 h-4 text-slate-400" />
+                                <select
+                                    value={userData?.currency || 'USD'}
+                                    onChange={(e) => handleUpdate({ currency: e.target.value })}
+                                    className="w-full pl-11 pr-10 py-3 rounded-xl border border-slate-200 bg-white text-slate-700 font-medium focus:outline-none focus:border-black appearance-none cursor-pointer shadow-sm transition-all"
+                                >
+                                    {CURRENCIES.map(c => <option key={c} value={c}>{c}</option>)}
+                                </select>
+                                <ChevronDown className="absolute right-4 top-1/2 -translate-y-1/2 w-4 h-4 text-slate-400 pointer-events-none" />
+                            </div>
+                            <p className="text-[11px] text-slate-400 mt-2">{t('Amounts for {business} are shown in this currency.', { business: userData?.businessName || '' })}</p>
+                        </div>
+                    )}
                 </div>
                 <div className="h-px bg-slate-100"></div>
                 <div>
@@ -389,7 +351,7 @@ export const SettingsView: React.FC<SettingsViewProps> = ({
                 </div>
                 <div className="h-px bg-slate-100"></div>
                 <div>
-                    <label className="block text-xs font-bold text-slate-700 mb-3 uppercase">Brand Accent Color</label>
+                    <label className="block text-xs font-bold text-slate-700 mb-3 uppercase">{t('Brand Accent Color')}</label>
                     <div className="flex gap-2 flex-wrap">
                         {COLOR_SWATCHES.map(color => (
                             <button
@@ -405,7 +367,7 @@ export const SettingsView: React.FC<SettingsViewProps> = ({
                 </div>
             </div>
             <div className="p-6 bg-slate-50 border-t border-slate-200 flex justify-end">
-                <button onClick={() => setActiveTab('main')} className="text-sm font-bold text-slate-600 hover:text-black">Back to Settings</button>
+                <button onClick={() => setActiveTab('main')} className="text-sm font-bold text-slate-600 hover:text-black">{t('Back to Settings')}</button>
             </div>
         </div>
     );
@@ -413,12 +375,12 @@ export const SettingsView: React.FC<SettingsViewProps> = ({
     const renderAgentSettings = () => (
         <div className="bg-white rounded-2xl border border-slate-200 shadow-sm overflow-hidden animate-slide-left">
             <div className="p-6 border-b border-slate-100 bg-slate-50/50">
-                <h2 className="text-base font-bold text-slate-900">Agent Personalisation</h2>
-                <p className="text-xs text-slate-500 mt-1">Configure your AI CFO's identity and behavior.</p>
+                <h2 className="text-base font-bold text-slate-900">{t('Agent Personalisation')}</h2>
+                <p className="text-xs text-slate-500 mt-1">{t('Configure your AI CFO\'s identity and behavior.')}</p>
             </div>
             <div className="p-6 space-y-6">
                 <div className="space-y-2">
-                    <label className="text-xs font-bold text-slate-500 uppercase">Agent Name</label>
+                    <label className="text-xs font-bold text-slate-500 uppercase">{t('Agent Name')}</label>
                     <input
                         type="text"
                         value={agentName}
@@ -428,7 +390,7 @@ export const SettingsView: React.FC<SettingsViewProps> = ({
                 </div>
                 <div className="grid grid-cols-1 md:grid-cols-2 gap-6">
                     <div className="space-y-2">
-                        <label className="text-xs font-bold text-slate-500 uppercase">Personality</label>
+                        <label className="text-xs font-bold text-slate-500 uppercase">{t('Personality')}</label>
                         <div className="relative group">
                             <User className="absolute left-4 top-1/2 -translate-y-1/2 w-4 h-4 text-slate-400" />
                             <select
@@ -442,7 +404,7 @@ export const SettingsView: React.FC<SettingsViewProps> = ({
                         </div>
                     </div>
                     <div className="space-y-2">
-                        <label className="text-xs font-bold text-slate-500 uppercase">Model Intelligence</label>
+                        <label className="text-xs font-bold text-slate-500 uppercase">{t('Model Intelligence')}</label>
                         <div className="relative group">
                             <Zap className="absolute left-4 top-1/2 -translate-y-1/2 w-4 h-4 text-slate-400" />
                             <select
@@ -450,8 +412,8 @@ export const SettingsView: React.FC<SettingsViewProps> = ({
                                 onChange={(e) => { setAgentModel(e.target.value); handleUpdate({ agentModel: e.target.value }); }}
                                 className="w-full pl-11 pr-10 py-3 rounded-xl border border-slate-200 bg-white text-slate-700 font-medium focus:outline-none focus:border-black appearance-none cursor-pointer"
                             >
-                                <option value="Flash">Gemini Flash (Fastest)</option>
-                                <option value="Pro">Gemini Pro (Reasoning)</option>
+                                <option value="Flash">{t('Gemini Flash (Fastest)')}</option>
+                                <option value="Pro">{t('Gemini Pro (Reasoning)')}</option>
                             </select>
                             <ChevronDown className="absolute right-4 top-1/2 -translate-y-1/2 w-4 h-4 text-slate-400 pointer-events-none" />
                         </div>
@@ -459,7 +421,7 @@ export const SettingsView: React.FC<SettingsViewProps> = ({
                 </div>
             </div>
             <div className="p-6 bg-slate-50 border-t border-slate-200 flex justify-end">
-                <button onClick={() => setActiveTab('main')} className="text-sm font-bold text-slate-600 hover:text-black">Back to Settings</button>
+                <button onClick={() => setActiveTab('main')} className="text-sm font-bold text-slate-600 hover:text-black">{t('Back to Settings')}</button>
             </div>
         </div>
     );
@@ -467,22 +429,22 @@ export const SettingsView: React.FC<SettingsViewProps> = ({
     const renderAdminSettings = () => (
         <div className="bg-white rounded-2xl border border-slate-200 shadow-sm overflow-hidden animate-slide-left relative">
             <div className="p-6 border-b border-slate-100 bg-slate-50/50">
-                <h2 className="text-base font-bold text-slate-900">Administration</h2>
-                <p className="text-xs text-slate-500 mt-1">Billing details, legal identity, and operational jurisdictions.</p>
+                <h2 className="text-base font-bold text-slate-900">{t('Administration')}</h2>
+                <p className="text-xs text-slate-500 mt-1">{t('Billing details, legal identity, and operational jurisdictions.')}</p>
             </div>
 
             {/* Validation Banner if IDs are empty */}
             {legalDetails.some(d => !d.verified) && (
                 <div className="bg-amber-50 p-4 border-b border-amber-100 flex items-center gap-3">
                     <AlertCircle className="w-5 h-5 text-amber-600" />
-                    <p className="text-sm font-bold text-amber-700">Please complete and verify your legal identities to unlock full features.</p>
+                    <p className="text-sm font-bold text-amber-700">{t('Please complete and verify your legal identities to unlock full features.')}</p>
                 </div>
             )}
 
             <div className="p-6 space-y-8">
                 <div className="grid grid-cols-1 gap-6">
                     <div className="space-y-2">
-                        <label className="text-xs font-bold text-slate-500 uppercase">Primary HQ Address</label>
+                        <label className="text-xs font-bold text-slate-500 uppercase">{t('Primary HQ Address')}</label>
                         <div className="relative">
                             <MapPin className="absolute left-4 top-3.5 w-4 h-4 text-slate-400" />
                             <input
@@ -493,17 +455,17 @@ export const SettingsView: React.FC<SettingsViewProps> = ({
                                 className="w-full pl-11 pr-4 py-3 rounded-xl border border-slate-200 bg-white text-sm font-medium focus:outline-none focus:border-black transition-all"
                             />
                         </div>
-                        <p className="text-[10px] text-slate-400 pl-1">Appears on invoices and official reports.</p>
+                        <p className="text-[10px] text-slate-400 pl-1">{t('Appears on invoices and official reports.')}</p>
                     </div>
                     <div className="space-y-2">
-                        <label className="text-xs font-bold text-slate-500 uppercase">Billing Address</label>
+                        <label className="text-xs font-bold text-slate-500 uppercase">{t('Billing Address')}</label>
                         <div className="relative">
                             <CreditCard className="absolute left-4 top-3.5 w-4 h-4 text-slate-400" />
                             <input
                                 type="text"
                                 value={billingAddress}
                                 onChange={(e) => { setBillingAddress(e.target.value); handleUpdate({ billingAddress: e.target.value }); }}
-                                placeholder="Same as HQ"
+                                placeholder={t('Same as HQ')}
                                 className="w-full pl-11 pr-4 py-3 rounded-xl border border-slate-200 bg-white text-sm font-medium focus:outline-none focus:border-black transition-all"
                             />
                         </div>
@@ -518,7 +480,7 @@ export const SettingsView: React.FC<SettingsViewProps> = ({
                         <label className="text-xs font-bold text-slate-500 uppercase flex items-center gap-2">
                             Legal Identity & Compliance IDs <span className="text-red-500">*</span>
                         </label>
-                        <button onClick={addLegalRow} className="text-xs text-[#50C913] font-bold hover:underline flex items-center gap-1">
+                        <button onClick={addLegalRow} className="text-xs text-[#388849] font-bold hover:underline flex items-center gap-1">
                             <Plus className="w-3 h-3" /> Add Field
                         </button>
                     </div>
@@ -539,7 +501,7 @@ export const SettingsView: React.FC<SettingsViewProps> = ({
                                 <div className="w-1/3">
                                     <input
                                         type="text"
-                                        placeholder="Label (e.g. VAT ID)"
+                                        placeholder={t('Label (e.g. VAT ID)')}
                                         value={detail.label}
                                         onChange={(e) => handleLegalDetailChange(idx, 'label', e.target.value)}
                                         className="w-full px-3 py-2 rounded-lg border border-slate-200 bg-slate-50 text-xs font-bold text-slate-700 focus:outline-none focus:border-black disabled:opacity-50"
@@ -553,14 +515,14 @@ export const SettingsView: React.FC<SettingsViewProps> = ({
                                             placeholder={detail.format || "Value (Required)"}
                                             value={detail.value}
                                             onChange={(e) => handleLegalDetailChange(idx, 'value', e.target.value)}
-                                            className={`w-full pl-3 pr-10 py-2 rounded-lg border bg-white text-sm font-medium text-slate-900 focus:outline-none focus:border-black transition-all ${detail.verified ? 'border-[#50C913] ring-1 ring-[#50C913]/20 bg-green-50/10' :
+                                            className={`w-full pl-3 pr-10 py-2 rounded-lg border bg-white text-sm font-medium text-slate-900 focus:outline-none focus:border-black transition-all ${detail.verified ? 'border-[#388849] ring-1 ring-[#388849]/20 bg-green-50/10' :
                                                 !detail.value ? 'border-slate-200' : 'border-slate-300'
                                                 } disabled:opacity-70 disabled:cursor-not-allowed`}
                                             disabled={detail.verified}
                                         />
                                         {/* Verified Badge */}
                                         {detail.verified && (
-                                            <div className="absolute right-9 top-1/2 -translate-y-1/2 text-[#50C913]" title="Format Verified">
+                                            <div className="absolute right-9 top-1/2 -translate-y-1/2 text-[#388849]" title={t('Format Verified')}>
                                                 <CheckCircle2 className="w-4 h-4" />
                                             </div>
                                         )}
@@ -568,8 +530,8 @@ export const SettingsView: React.FC<SettingsViewProps> = ({
                                         {/* Agent Trigger Icon */}
                                         <button
                                             onClick={() => onAskAgent && onAskAgent(`What is ${detail.label} in ${userData?.location?.split(',')[0]} and where can I find it?`)}
-                                            className="absolute right-2 top-1/2 -translate-y-1/2 p-1.5 text-slate-400 hover:text-[#50C913] hover:bg-[#50C913]/10 rounded-md transition-all"
-                                            title="Ask Agent about this ID"
+                                            className="absolute right-2 top-1/2 -translate-y-1/2 p-1.5 text-slate-400 hover:text-[#388849] hover:bg-[#388849]/10 rounded-md transition-all"
+                                            title={t('Ask Agent about this ID')}
                                         >
                                             <Share2 className="w-4 h-4" />
                                         </button>
@@ -586,14 +548,14 @@ export const SettingsView: React.FC<SettingsViewProps> = ({
                             </div>
                         ))}
                     </div>
-                    <p className="text-[10px] text-slate-400">Required by local regulations for your business niche. Formats are auto-verified.</p>
+                    <p className="text-[10px] text-slate-400">{t('Required by local regulations for your business niche. Formats are auto-verified.')}</p>
                 </div>
 
                 <div className="h-px bg-slate-100"></div>
 
                 <div className="space-y-4">
                     <div className="flex justify-between items-center">
-                        <label className="text-xs font-bold text-slate-500 uppercase">Operation Range</label>
+                        <label className="text-xs font-bold text-slate-500 uppercase">{t('Operation Range')}</label>
                     </div>
                     <div className="flex gap-2">
                         <div className="relative flex-1">
@@ -603,7 +565,7 @@ export const SettingsView: React.FC<SettingsViewProps> = ({
                                 onChange={(e) => setNewOpLocation(e.target.value)}
                                 className="w-full pl-11 pr-10 py-3 rounded-xl border border-slate-200 bg-white text-sm font-medium focus:outline-none focus:border-black appearance-none cursor-pointer"
                             >
-                                <option value="">Select a region...</option>
+                                <option value="">{t('Select a region...')}</option>
                                 {CONTINENTS_AND_COUNTRIES.map((loc, i) => <option key={i} value={loc} disabled={loc.startsWith('---')}>{loc}</option>)}
                             </select>
                             <ChevronDown className="absolute right-4 top-1/2 -translate-y-1/2 w-4 h-4 text-slate-400 pointer-events-none" />
@@ -613,7 +575,7 @@ export const SettingsView: React.FC<SettingsViewProps> = ({
                             disabled={!newOpLocation}
                             className="bg-black text-white px-4 rounded-xl font-bold text-sm hover:bg-slate-800 disabled:opacity-50"
                         >
-                            Add
+                            {t('Add')}
                         </button>
                     </div>
                     <div className="flex flex-wrap gap-2">
@@ -638,14 +600,14 @@ export const SettingsView: React.FC<SettingsViewProps> = ({
                 </h3>
                 <div className="bg-red-50 border border-red-100 rounded-xl p-4 flex items-center justify-between">
                     <div>
-                        <h4 className="text-sm font-bold text-red-900">Delete Account</h4>
-                        <p className="text-xs text-red-700 mt-1">Permanently delete your account and all associated data.</p>
+                        <h4 className="text-sm font-bold text-red-900">{t('Delete Account')}</h4>
+                        <p className="text-xs text-red-700 mt-1">{t('Permanently delete your account and all associated data.')}</p>
                     </div>
                     <button
                         onClick={() => setShowDeleteConfirm(true)}
                         className="px-4 py-2 bg-white border border-red-200 text-red-600 font-bold text-xs rounded-lg hover:bg-red-600 hover:text-white transition-colors"
                     >
-                        Delete Account
+                        {t('Delete Account')}
                     </button>
                 </div>
             </div>
@@ -658,19 +620,19 @@ export const SettingsView: React.FC<SettingsViewProps> = ({
                             onClick={onReturnToBusiness}
                             className="px-5 py-2.5 bg-white border border-slate-300 text-slate-700 font-bold text-sm rounded-xl hover:bg-slate-50 transition-colors"
                         >
-                            Back to Dashboard
+                            {t('Back to Dashboard')}
                         </button>
                         {!showSuccessNav && (
                             <button
                                 onClick={handleSaveAdmin}
-                                className="px-5 py-2.5 bg-[#50C913] hover:bg-[#44ab10] text-black font-bold text-sm rounded-xl transition-all shadow-md active:scale-95"
+                                className="px-5 py-2.5 bg-[#388849] hover:bg-[#2f7440] text-white font-bold text-sm rounded-xl transition-all shadow-md active:scale-95"
                             >
-                                Save & Complete
+                                {t('Save & Complete')}
                             </button>
                         )}
                     </>
                 ) : (
-                    <button onClick={() => setActiveTab('main')} className="text-sm font-bold text-slate-600 hover:text-black">Back to Settings</button>
+                    <button onClick={() => setActiveTab('main')} className="text-sm font-bold text-slate-600 hover:text-black">{t('Back to Settings')}</button>
                 )}
             </div>
             {
@@ -680,13 +642,13 @@ export const SettingsView: React.FC<SettingsViewProps> = ({
                             <div className="w-12 h-12 bg-red-50 rounded-full flex items-center justify-center mx-auto mb-4 text-red-500">
                                 <AlertCircle className="w-6 h-6" />
                             </div>
-                            <h3 className="text-lg font-bold text-slate-900 mb-2">Remove Location?</h3>
+                            <h3 className="text-lg font-bold text-slate-900 mb-2">{t('Remove Location?')}</h3>
                             <p className="text-sm text-slate-500 mb-6">
-                                Are you sure you want to remove <strong>{deleteConfirmation}</strong> from your operation range? This may affect tax compliance tracking.
+                                {t('Remove {place} from your operation range? This may affect tax compliance tracking.', { place: deleteConfirmation || '' })}
                             </p>
                             <div className="flex gap-3">
-                                <button onClick={() => setDeleteConfirmation(null)} className="flex-1 py-2.5 border border-slate-200 rounded-xl font-bold text-slate-600 hover:bg-slate-50">Cancel</button>
-                                <button onClick={handleDeleteOperation} className="flex-1 py-2.5 bg-red-500 text-white rounded-xl font-bold hover:bg-red-600">Remove</button>
+                                <button onClick={() => setDeleteConfirmation(null)} className="flex-1 py-2.5 border border-slate-200 rounded-xl font-bold text-slate-600 hover:bg-slate-50">{t('Cancel')}</button>
+                                <button onClick={handleDeleteOperation} className="flex-1 py-2.5 bg-red-500 text-white rounded-xl font-bold hover:bg-red-600">{t('Remove')}</button>
                             </div>
                         </div>
                     </div>
@@ -701,8 +663,8 @@ export const SettingsView: React.FC<SettingsViewProps> = ({
                             onClick={onReturnToBusiness}
                             className="bg-black text-white px-6 py-3 rounded-full font-bold text-sm shadow-2xl shadow-black/30 hover:scale-105 transition-all flex items-center gap-2 group"
                         >
-                            <CheckCircle2 className="w-4 h-4 text-[#50C913]" />
-                            Identities Verified - Return to Business
+                            <CheckCircle2 className="w-4 h-4 text-[#388849]" />
+                            {t('Identities Verified - Return to Business')}
                             <ArrowRight className="w-4 h-4 group-hover:translate-x-1 transition-transform" />
                         </button>
                     </div>
@@ -717,9 +679,9 @@ export const SettingsView: React.FC<SettingsViewProps> = ({
                             <div className="w-12 h-12 bg-red-50 rounded-full flex items-center justify-center mx-auto mb-4 text-red-500">
                                 <AlertCircle className="w-6 h-6" />
                             </div>
-                            <h3 className="text-xl font-bold text-slate-900 text-center mb-2">Delete Account?</h3>
+                            <h3 className="text-xl font-bold text-slate-900 text-center mb-2">{t('Delete Account?')}</h3>
                             <p className="text-sm text-slate-500 text-center mb-6">
-                                This action is permanent and cannot be undone. All your data, including transactions, services, and team members, will be permanently erased.
+                                {t('This action is permanent and cannot be undone. All your data, including transactions, services, and team members, will be permanently erased.')}
                             </p>
 
                             <div className="bg-slate-50 p-4 rounded-xl border border-slate-100 mb-6">
@@ -739,7 +701,7 @@ export const SettingsView: React.FC<SettingsViewProps> = ({
                                     onClick={() => setShowDeleteConfirm(false)}
                                     className="flex-1 py-3 border border-slate-200 rounded-xl font-bold text-slate-600 hover:bg-slate-50 transition-colors"
                                 >
-                                    Cancel
+                                    {t('Cancel')}
                                 </button>
                                 <button
                                     onClick={() => {
@@ -765,15 +727,15 @@ export const SettingsView: React.FC<SettingsViewProps> = ({
     const renderSecuritySettings = () => (
         <div className="bg-white rounded-2xl border border-slate-200 shadow-sm overflow-hidden animate-slide-left">
             <div className="p-6 border-b border-slate-100 bg-slate-50/50">
-                <h2 className="text-base font-bold text-slate-900">Security & Permissions</h2>
-                <p className="text-xs text-slate-500 mt-1">Manage authentication methods and active sessions.</p>
+                <h2 className="text-base font-bold text-slate-900">{t('Security & Permissions')}</h2>
+                <p className="text-xs text-slate-500 mt-1">{t('Manage authentication methods and active sessions.')}</p>
             </div>
             <div className="p-6 space-y-8">
                 {/* 2FA Toggle */}
                 <div className="flex items-center justify-between">
                     <div>
-                        <h3 className="text-sm font-bold text-slate-900">Two-Factor Authentication (2FA)</h3>
-                        <p className="text-xs text-slate-500 mt-1">Protect your account with an extra layer of security.</p>
+                        <h3 className="text-sm font-bold text-slate-900">{t('Two-Factor Authentication (2FA)')}</h3>
+                        <p className="text-xs text-slate-500 mt-1">{t('Protect your account with an extra layer of security.')}</p>
                     </div>
                     <label className="relative inline-flex items-center cursor-pointer">
                         <input type="checkbox" className="sr-only peer" checked={twoFactorEnabled} onChange={() => setTwoFactorEnabled(!twoFactorEnabled)} />
@@ -785,17 +747,17 @@ export const SettingsView: React.FC<SettingsViewProps> = ({
 
                 {/* Password Change */}
                 <div>
-                    <h3 className="text-sm font-bold text-slate-900 mb-4">Change Password</h3>
+                    <h3 className="text-sm font-bold text-slate-900 mb-4">{t('Change Password')}</h3>
                     <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
                         <div className="space-y-1">
-                            <label className="text-[10px] font-bold text-slate-400 uppercase">Current Password</label>
+                            <label className="text-[10px] font-bold text-slate-400 uppercase">{t('Current Password')}</label>
                             <div className="relative">
                                 <input type="password" placeholder="••••••••" className="w-full px-3 py-2.5 rounded-xl border border-slate-200 bg-slate-50 text-sm focus:outline-none focus:border-black" />
                                 <Lock className="w-4 h-4 text-slate-400 absolute right-3 top-1/2 -translate-y-1/2" />
                             </div>
                         </div>
                         <div className="space-y-1">
-                            <label className="text-[10px] font-bold text-slate-400 uppercase">New Password</label>
+                            <label className="text-[10px] font-bold text-slate-400 uppercase">{t('New Password')}</label>
                             <div className="relative">
                                 <input type="password" placeholder="••••••••" className="w-full px-3 py-2.5 rounded-xl border border-slate-200 bg-slate-50 text-sm focus:outline-none focus:border-black" />
                                 <Lock className="w-4 h-4 text-slate-400 absolute right-3 top-1/2 -translate-y-1/2" />
@@ -803,7 +765,7 @@ export const SettingsView: React.FC<SettingsViewProps> = ({
                         </div>
                     </div>
                     <button className="mt-4 px-4 py-2 bg-slate-900 text-white text-xs font-bold rounded-lg hover:bg-black transition-colors">
-                        Update Password
+                        {t('Update Password')}
                     </button>
                 </div>
 
@@ -811,7 +773,7 @@ export const SettingsView: React.FC<SettingsViewProps> = ({
 
                 {/* Sessions */}
                 <div>
-                    <h3 className="text-sm font-bold text-slate-900 mb-4">Active Sessions</h3>
+                    <h3 className="text-sm font-bold text-slate-900 mb-4">{t('Active Sessions')}</h3>
                     <div className="space-y-3">
                         <div className="flex items-center justify-between p-3 bg-slate-50 rounded-xl border border-slate-100">
                             <div className="flex items-center gap-3">
@@ -819,20 +781,20 @@ export const SettingsView: React.FC<SettingsViewProps> = ({
                                     <Globe className="w-4 h-4 text-slate-600" />
                                 </div>
                                 <div>
-                                    <p className="text-xs font-bold text-slate-900">Chrome on macOS</p>
-                                    <p className="text-[10px] text-slate-500">San Francisco, USA • Current Session</p>
+                                    <p className="text-xs font-bold text-slate-900">{t('Chrome on macOS')}</p>
+                                    <p className="text-[10px] text-slate-500">{t('San Francisco, USA • Current Session')}</p>
                                 </div>
                             </div>
                             <div className="flex items-center gap-2">
-                                <div className="w-2 h-2 bg-[#50C913] rounded-full animate-pulse"></div>
-                                <span className="text-[10px] font-bold text-[#50C913]">Active</span>
+                                <div className="w-2 h-2 bg-[#388849] rounded-full animate-pulse"></div>
+                                <span className="text-[10px] font-bold text-[#388849]">{t('Active')}</span>
                             </div>
                         </div>
                     </div>
                 </div>
             </div>
             <div className="p-6 bg-slate-50 border-t border-slate-200 flex justify-end">
-                <button onClick={() => setActiveTab('main')} className="text-sm font-bold text-slate-600 hover:text-black">Back to Settings</button>
+                <button onClick={() => setActiveTab('main')} className="text-sm font-bold text-slate-600 hover:text-black">{t('Back to Settings')}</button>
             </div>
         </div>
     );
@@ -840,8 +802,8 @@ export const SettingsView: React.FC<SettingsViewProps> = ({
     const renderIntegrationsSettings = () => (
         <div className="bg-white rounded-2xl border border-slate-200 shadow-sm overflow-hidden animate-slide-left relative">
             <div className="p-6 border-b border-slate-100 bg-slate-50/50">
-                <h2 className="text-base font-bold text-slate-900">Integrations</h2>
-                <p className="text-xs text-slate-500 mt-1">Connect your banking, payment, and accounting tools.</p>
+                <h2 className="text-base font-bold text-slate-900">{t('Integrations')}</h2>
+                <p className="text-xs text-slate-500 mt-1">{t('Connect your banking, payment, and accounting tools.')}</p>
             </div>
             <div className="p-6 space-y-8">
                 {/* Banking Section */}
@@ -851,19 +813,19 @@ export const SettingsView: React.FC<SettingsViewProps> = ({
                     </h3>
 
                     {bankConnected ? (
-                        <div className="bg-[#50C913]/5 border border-[#50C913]/20 rounded-xl p-4 flex items-center justify-between animate-fade-in">
+                        <div className="bg-[#388849]/5 border border-[#388849]/20 rounded-xl p-4 flex items-center justify-between animate-fade-in">
                             <div className="flex items-center gap-3">
                                 <div className="w-10 h-10 bg-white rounded-full flex items-center justify-center border border-slate-100 shadow-sm">
-                                    <Wallet className="w-5 h-5 text-[#50C913]" />
+                                    <Wallet className="w-5 h-5 text-[#388849]" />
                                 </div>
                                 <div>
-                                    <p className="text-sm font-bold text-slate-900">Chase Business Checking</p>
+                                    <p className="text-sm font-bold text-slate-900">{t('Chase Business Checking')}</p>
                                     <p className="text-xs text-slate-500">Connected ••4432</p>
                                 </div>
                             </div>
                             <div className="text-right">
-                                <p className="text-xs font-bold text-[#50C913]">Active</p>
-                                <button onClick={handleDisconnect} className="text-[10px] text-red-500 hover:underline mt-1">Disconnect</button>
+                                <p className="text-xs font-bold text-[#388849]">{t('Active')}</p>
+                                <button onClick={handleDisconnect} className="text-[10px] text-red-500 hover:underline mt-1">{t('Disconnect')}</button>
                             </div>
                         </div>
                     ) : (
@@ -871,8 +833,8 @@ export const SettingsView: React.FC<SettingsViewProps> = ({
                             <div className="w-12 h-12 bg-white rounded-full flex items-center justify-center mx-auto mb-3 shadow-sm">
                                 <Building2 className="w-6 h-6 text-slate-400" />
                             </div>
-                            <h4 className="text-sm font-bold text-slate-900">No bank account connected</h4>
-                            <p className="text-xs text-slate-500 mt-1 mb-4 max-w-xs mx-auto">Connect your primary business account to enable real-time cash flow tracking and automated treasury rules.</p>
+                            <h4 className="text-sm font-bold text-slate-900">{t('No bank account connected')}</h4>
+                            <p className="text-xs text-slate-500 mt-1 mb-4 max-w-xs mx-auto">{t('Connect your primary business account to enable real-time cash flow tracking and automated treasury rules.')}</p>
                             <button
                                 onClick={handleBankConnect}
                                 disabled={isConnectingBank}
@@ -903,7 +865,7 @@ export const SettingsView: React.FC<SettingsViewProps> = ({
                         <div className="flex items-center justify-between p-4 border border-slate-200 rounded-xl">
                             <div className="flex items-center gap-3">
                                 <div className="w-8 h-8 bg-[#635BFF] rounded-lg flex items-center justify-center text-white font-bold text-[10px]">S</div>
-                                <span className="text-sm font-bold text-slate-900">Stripe</span>
+                                <span className="text-sm font-bold text-slate-900">{t('Stripe')}</span>
                             </div>
                             <label className="relative inline-flex items-center cursor-pointer">
                                 <input type="checkbox" className="sr-only peer" defaultChecked />
@@ -913,7 +875,7 @@ export const SettingsView: React.FC<SettingsViewProps> = ({
                         <div className="flex items-center justify-between p-4 border border-slate-200 rounded-xl">
                             <div className="flex items-center gap-3">
                                 <div className="w-8 h-8 bg-[#003087] rounded-lg flex items-center justify-center text-white font-bold text-[10px]">P</div>
-                                <span className="text-sm font-bold text-slate-900">PayPal</span>
+                                <span className="text-sm font-bold text-slate-900">{t('PayPal')}</span>
                             </div>
                             <label className="relative inline-flex items-center cursor-pointer">
                                 <input type="checkbox" className="sr-only peer" />
@@ -932,10 +894,10 @@ export const SettingsView: React.FC<SettingsViewProps> = ({
                     </h3>
                     <div className="flex items-center justify-between p-4 border border-slate-200 rounded-xl opacity-60">
                         <div className="flex items-center gap-3">
-                            <div className="w-8 h-8 bg-[#2CA01C] rounded-lg flex items-center justify-center text-white font-bold text-[10px]">QB</div>
-                            <span className="text-sm font-bold text-slate-900">QuickBooks Online</span>
+                            <div className="w-8 h-8 bg-[#2CA01C] rounded-lg flex items-center justify-center text-white font-bold text-[10px]">{t('QB')}</div>
+                            <span className="text-sm font-bold text-slate-900">{t('QuickBooks Online')}</span>
                         </div>
-                        <button className="text-xs font-bold text-slate-500 bg-slate-100 px-3 py-1.5 rounded-lg hover:bg-slate-200 transition-colors">Connect</button>
+                        <button className="text-xs font-bold text-slate-500 bg-slate-100 px-3 py-1.5 rounded-lg hover:bg-slate-200 transition-colors">{t('Connect')}</button>
                     </div>
                 </div>
             </div>
@@ -948,19 +910,19 @@ export const SettingsView: React.FC<SettingsViewProps> = ({
                             onClick={onReturnToBusiness}
                             className="px-5 py-2.5 bg-white border border-slate-300 text-slate-700 font-bold text-sm rounded-xl hover:bg-slate-50 transition-colors"
                         >
-                            Back to Dashboard
+                            {t('Back to Dashboard')}
                         </button>
                         {!showSuccessNav && (
                             <button
                                 onClick={handleSaveAdmin}
-                                className="px-5 py-2.5 bg-[#50C913] hover:bg-[#44ab10] text-black font-bold text-sm rounded-xl transition-all shadow-md active:scale-95"
+                                className="px-5 py-2.5 bg-[#388849] hover:bg-[#2f7440] text-white font-bold text-sm rounded-xl transition-all shadow-md active:scale-95"
                             >
-                                Save & Complete
+                                {t('Save & Complete')}
                             </button>
                         )}
                     </>
                 ) : (
-                    <button onClick={() => setActiveTab('main')} className="text-sm font-bold text-slate-600 hover:text-black">Back to Settings</button>
+                    <button onClick={() => setActiveTab('main')} className="text-sm font-bold text-slate-600 hover:text-black">{t('Back to Settings')}</button>
                 )}
             </div>
         </div>
@@ -982,49 +944,49 @@ export const SettingsView: React.FC<SettingsViewProps> = ({
                     )
                 )}
                 <div>
-                    <h1 className="text-2xl font-bold text-slate-900 tracking-tight">Settings</h1>
-                    <p className="text-slate-500 text-sm mt-1">Manage branding, agent, and administration.</p>
+                    <h1 className="text-2xl font-bold text-slate-900 tracking-tight">{t('Settings')}</h1>
+                    <p className="text-slate-500 text-sm mt-1">{t('Manage branding, agent, and administration.')}</p>
                 </div>
             </div>
 
             {activeTab === 'main' && (
                 <div className="space-y-3">
-                    <h3 className="text-xs font-bold text-slate-500 uppercase tracking-wider px-1">Branding & Appearance</h3>
+                    <h3 className="text-xs font-bold text-slate-500 uppercase tracking-wider px-1">{t('Branding & Appearance')}</h3>
                     <div className="bg-white rounded-2xl border border-slate-200 shadow-sm overflow-hidden mb-6">
                         <div onClick={() => setActiveTab('branding')} className="p-5 flex items-center justify-between hover:bg-slate-50 cursor-pointer group transition-colors">
                             <div className="flex items-center gap-4">
                                 <div className="p-2.5 bg-slate-100 text-slate-600 rounded-lg group-hover:bg-[var(--primary-color)]/10 group-hover:text-black transition-colors"><Palette className="w-5 h-5" /></div>
                                 <div>
-                                    <h3 className="font-bold text-slate-900 text-sm">Themes & Language</h3>
-                                    <p className="text-xs text-slate-500 mt-0.5">Dark mode, regional formats, and notifications.</p>
+                                    <h3 className="font-bold text-slate-900 text-sm">{t('Themes & Language')}</h3>
+                                    <p className="text-xs text-slate-500 mt-0.5">{t('Dark mode, regional formats, and notifications.')}</p>
                                 </div>
                             </div>
                             <ChevronRight className="w-4 h-4 text-slate-300 group-hover:text-black transition-colors" />
                         </div>
                     </div>
 
-                    <h3 className="text-xs font-bold text-slate-500 uppercase tracking-wider px-1">Agent Personalisation</h3>
+                    <h3 className="text-xs font-bold text-slate-500 uppercase tracking-wider px-1">{t('Agent Personalisation')}</h3>
                     <div className="bg-white rounded-2xl border border-slate-200 shadow-sm overflow-hidden mb-6">
                         <div onClick={() => setActiveTab('agent')} className="p-5 flex items-center justify-between hover:bg-slate-50 cursor-pointer group transition-colors">
                             <div className="flex items-center gap-4">
                                 <div className="p-2.5 bg-slate-100 text-slate-600 rounded-lg group-hover:bg-[var(--primary-color)]/10 group-hover:text-black transition-colors"><User className="w-5 h-5" /></div>
                                 <div>
-                                    <h3 className="font-bold text-slate-900 text-sm">Identity & Model</h3>
-                                    <p className="text-xs text-slate-500 mt-0.5">Customize Agent Name, Personality, and Intelligence.</p>
+                                    <h3 className="font-bold text-slate-900 text-sm">{t('Identity & Model')}</h3>
+                                    <p className="text-xs text-slate-500 mt-0.5">{t('Customize Agent Name, Personality, and Intelligence.')}</p>
                                 </div>
                             </div>
                             <ChevronRight className="w-4 h-4 text-slate-300 group-hover:text-black transition-colors" />
                         </div>
                     </div>
 
-                    <h3 className="text-xs font-bold text-slate-500 uppercase tracking-wider px-1">Administration</h3>
+                    <h3 className="text-xs font-bold text-slate-500 uppercase tracking-wider px-1">{t('Administration')}</h3>
                     <div className="bg-white rounded-2xl border border-slate-200 shadow-sm overflow-hidden mb-6">
                         <div onClick={() => setActiveTab('admin')} className="p-5 flex items-center justify-between hover:bg-slate-50 cursor-pointer group transition-colors border-b border-slate-100 relative">
                             <div className="flex items-center gap-4">
                                 <div className="p-2.5 bg-slate-100 text-slate-600 rounded-lg group-hover:bg-[var(--primary-color)]/10 group-hover:text-black transition-colors"><Briefcase className="w-5 h-5" /></div>
                                 <div>
-                                    <h3 className="font-bold text-slate-900 text-sm">Billing & Operations</h3>
-                                    <p className="text-xs text-slate-500 mt-0.5">Manage addresses, legal identity, and jurisdictions.</p>
+                                    <h3 className="font-bold text-slate-900 text-sm">{t('Billing & Operations')}</h3>
+                                    <p className="text-xs text-slate-500 mt-0.5">{t('Manage addresses, legal identity, and jurisdictions.')}</p>
                                 </div>
                             </div>
                             <div className="flex items-center gap-2">
@@ -1039,7 +1001,7 @@ export const SettingsView: React.FC<SettingsViewProps> = ({
                             <div className="flex items-center gap-4">
                                 <div className="p-2.5 bg-slate-100 text-slate-600 rounded-lg group-hover:bg-[var(--primary-color)]/10 group-hover:text-black transition-colors"><Lock className="w-5 h-5" /></div>
                                 <div>
-                                    <h3 className="font-bold text-slate-900 text-sm">Security & Permissions</h3>
+                                    <h3 className="font-bold text-slate-900 text-sm">{t('Security & Permissions')}</h3>
                                     <p className="text-xs text-slate-500 mt-0.5">2FA, Password management, and Sessions.</p>
                                 </div>
                             </div>
@@ -1049,8 +1011,8 @@ export const SettingsView: React.FC<SettingsViewProps> = ({
                             <div className="flex items-center gap-4">
                                 <div className="p-2.5 bg-slate-100 text-slate-600 rounded-lg group-hover:bg-[var(--primary-color)]/10 group-hover:text-black transition-colors"><Link2 className="w-5 h-5" /></div>
                                 <div>
-                                    <h3 className="font-bold text-slate-900 text-sm">Integrations</h3>
-                                    <p className="text-xs text-slate-500 mt-0.5">Payment rails and external services.</p>
+                                    <h3 className="font-bold text-slate-900 text-sm">{t('Integrations')}</h3>
+                                    <p className="text-xs text-slate-500 mt-0.5">{t('Payment rails and external services.')}</p>
                                 </div>
                             </div>
                             <ChevronRight className="w-4 h-4 text-slate-300 group-hover:text-black transition-colors" />
@@ -1072,9 +1034,9 @@ export const SettingsView: React.FC<SettingsViewProps> = ({
                         <div className="w-12 h-12 bg-red-50 rounded-full flex items-center justify-center mx-auto mb-4 text-red-500">
                             <Trash2 className="w-6 h-6" />
                         </div>
-                        <h3 className="text-lg font-bold text-slate-900 mb-2">Delete your account?</h3>
+                        <h3 className="text-lg font-bold text-slate-900 mb-2">{t('Delete your account?')}</h3>
                         <p className="text-sm text-slate-500 mb-6">
-                            This action cannot be undone. All your data, including transactions and invoices, will be permanently removed.
+                            {t('This action cannot be undone. All your data, including transactions and invoices, will be permanently removed.')}
                         </p>
                         <div className="flex gap-3">
                             <button
@@ -1082,7 +1044,7 @@ export const SettingsView: React.FC<SettingsViewProps> = ({
                                 className="flex-1 py-3 border border-slate-200 rounded-xl font-bold text-slate-600 hover:bg-slate-50"
                                 disabled={isDeleting}
                             >
-                                Cancel
+                                {t('Cancel')}
                             </button>
                             <button
                                 onClick={handleDeleteAccount}

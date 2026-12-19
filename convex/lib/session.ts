@@ -195,6 +195,7 @@ export const SELF_EDITABLE_FIELDS = [
     "billingAddress",
     "primaryAddress",
     "staffResidencies",
+    "currency",
     "seenGuides",
     "isFreshSignup",
     "hasConnectedBank",
@@ -213,6 +214,7 @@ export const BUSINESS_FIELDS = new Set<string>([
     "funding",
     "hasConnectedBank",
     "staffResidencies",
+    "currency",
 ]);
 
 export function toBusinessPatch(fields: Record<string, unknown>): Record<string, unknown> {
@@ -221,6 +223,8 @@ export function toBusinessPatch(fields: Record<string, unknown>): Record<string,
         if (!BUSINESS_FIELDS.has(key)) continue;
         if (key === "businessName") {
             if (typeof value === "string" && value.trim()) out.name = value.trim();
+        } else if (key === "currency") {
+            if (typeof value === "string" && /^[A-Z]{3}$/.test(value)) out.currency = value;
         } else {
             out[key] = value;
         }

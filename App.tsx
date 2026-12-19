@@ -8,6 +8,8 @@ import { OnboardingFlow } from './components/onboarding/OnboardingFlow';
 import { AuthenticatedLayout } from './components/AuthenticatedLayout';
 import { UserData, View } from './types';
 import { FROM_KONTAR_KEY } from './components/KontarPanel';
+import { I18nProvider, deviceLang, langOf, rememberLang } from './utils/i18n';
+import { applyTheme } from './utils/theme';
 
 const KONTAR_CALLBACK_KEY = 'amsquare_kontar_callback';
 
@@ -30,6 +32,15 @@ const App: React.FC = () => {
   }, []);
 
   const [justSignedUp, setJustSignedUp] = useState(false);
+
+  // Theme and language follow the account once it's loaded, and this device before sign-in.
+  const accountTheme = userData && userData.needsBusinessSetup === false ? userData.theme : undefined;
+  useEffect(() => {
+    if (accountTheme === 'dark' || accountTheme === 'light') applyTheme(accountTheme);
+  }, [accountTheme]);
+  const [preLoginLang] = useState(deviceLang);
+  const lang = userData?.language ? langOf(userData.language) : preLoginLang;
+  useEffect(() => { rememberLang(lang); }, [lang]);
 
   const handleLogin = (token: string, firstLogin = false) => {
     setSessionToken(token);
@@ -100,6 +111,9 @@ const App: React.FC = () => {
     mainUserId: userData.mainUserId as any,
     _id: userData._id as any,
     activeBusinessId: userData.needsBusinessSetup ? undefined : userData.activeBusinessId,
+    currency: userData.needsBusinessSetup === false ? userData.currency : undefined,
+    kontarPlatformFeed: userData.needsBusinessSetup === false ? userData.kontarPlatformFeed : false,
+    kontarSource: userData.needsBusinessSetup === false ? userData.kontarSource : false,
   } : null;
 
   // Check for invitation token in URL
@@ -148,7 +162,7 @@ const App: React.FC = () => {
   }, [sessionToken, !!userData, userData?.needsBusinessSetup]);
 
   return (
-    <>
+    <I18nProvider lang={lang}>
       <Analytics />
       {kontarMessage && (
         <div role="status" className="fixed bottom-4 left-1/2 -translate-x-1/2 z-[100] bg-black text-white text-sm px-4 py-2.5 rounded-xl shadow-xl" onClick={() => setKontarMessage('')}>
@@ -172,7 +186,7 @@ const App: React.FC = () => {
             inviteToken={inviteToken}
           />
         )}
-    </>
+    </I18nProvider>
   );
 };
 

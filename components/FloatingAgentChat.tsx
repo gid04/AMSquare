@@ -4,6 +4,11 @@ import { createAnalystChat } from '../services/agentService';
 import { ChatMessage, Service, UserData, ManagedUser } from '../types';
 import { Send, Paperclip, Mic, X, MessageSquarePlus, Share2, Check, UserPlus, Users, FileText, Download } from 'lucide-react';
 import type { AgentChat, AgentChunk } from '../services/agentService';
+import { useQuery } from 'convex/react';
+import { api } from '../convex/_generated/api';
+import { getSessionToken } from '../utils/session';
+import { ChatId, StoredMessage, fromStored, historyFor, useChatAutosave } from '../services/agentChats';
+import { langOf, translate, useI18n } from '../utils/i18n';
 
 interface FloatingAgentChatProps {
   isOpen: boolean;
@@ -65,9 +70,9 @@ const ThinkingBubble = ({ text }: { text: string }) => (
     <div className="flex flex-col gap-1.5 max-w-[85%] animate-fade-in my-2">
         <div className="bg-white border border-slate-100 shadow-sm rounded-2xl rounded-tl-none p-3 flex items-center gap-2 w-fit">
             <div className="flex gap-1">
-                <div className="w-1.5 h-1.5 bg-[#50C913] rounded-full animate-bounce"></div>
-                <div className="w-1.5 h-1.5 bg-[#50C913] rounded-full animate-bounce delay-100"></div>
-                <div className="w-1.5 h-1.5 bg-[#50C913] rounded-full animate-bounce delay-200"></div>
+                <div className="w-1.5 h-1.5 bg-[#388849] rounded-full animate-bounce"></div>
+                <div className="w-1.5 h-1.5 bg-[#388849] rounded-full animate-bounce delay-100"></div>
+                <div className="w-1.5 h-1.5 bg-[#388849] rounded-full animate-bounce delay-200"></div>
             </div>
         </div>
         <span className="text-[10px] font-semibold text-slate-400 ml-1 animate-pulse">{text}</span>
@@ -75,7 +80,9 @@ const ThinkingBubble = ({ text }: { text: string }) => (
 );
 
 // Artifact Component (Invoice/Report)
-const ArtifactCard = ({ type, title }: { type: 'invoice' | 'report', title: string }) => (
+const ArtifactCard = ({ type, title }: { type: 'invoice' | 'report', title: string }) => {
+  const { t } = useI18n();
+  return (
     <div className="bg-white border border-slate-200 rounded-xl p-4 my-2 shadow-sm">
         <div className="flex items-center gap-3 mb-3">
             <div className={`p-2 rounded-lg ${type === 'invoice' ? 'bg-blue-50 text-blue-600' : 'bg-green-50 text-green-600'}`}>
@@ -88,27 +95,28 @@ const ArtifactCard = ({ type, title }: { type: 'invoice' | 'report', title: stri
         </div>
         <div className="flex gap-2">
             <button className="flex-1 bg-black text-white text-xs font-bold py-2 rounded-lg hover:bg-slate-800 transition-colors">
-                {type === 'invoice' ? 'Send Now' : 'View Report'}
+                {type === 'invoice' ? t('Send Now') : t('View Report')}
             </button>
             <button className="flex-1 bg-white border border-slate-200 text-slate-700 text-xs font-bold py-2 rounded-lg hover:bg-slate-50 transition-colors">
-                Download PDF
+                {t('Download PDF')}
             </button>
         </div>
     </div>
-);
+  );
+};
 
 export const FloatingAgentChat: React.FC<FloatingAgentChatProps> = ({ isOpen, onClose, onAutoFill, userData, initialQuery, staffList }) => {
   const [messages, setMessages] = useState<ChatMessage[]>([
     {
       id: 'welcome',
       role: 'model',
-      text: `Hello${userData ? ', ' + userData.firstName : ''}!\nI am ${userData?.agentName || 'Ralph'}, your acting Chief Financial Officer.`,
+      text: translate(langOf(userData?.language), 'floating.hello', { name: userData?.firstName ? `, ${userData.firstName}` : '', agent: userData?.agentName || 'Ralph' }),
       timestamp: new Date()
     }
   ]);
   const [input, setInput] = useState('');
   const [isLoading, setIsLoading] = useState(false);
-  const [thinkingText, setThinkingText] = useState('Thinking...');
+  const [thinkingText, setThinkingText] = useState(translate(langOf(userData?.language), 'Thinking...'));
   
   // Participants State
   const [participants, setParticipants] = useState<ManagedUser[]>([]);
@@ -119,10 +127,58 @@ export const FloatingAgentChat: React.FC<FloatingAgentChatProps> = ({ isOpen, on
   
   const chatSession = useRef<AgentChat | null>(null);
   const messagesEndRef = useRef<HTMLDivElement>(null);
+  const { t } = useI18n();
+
+  // Saved on the account like the Financial Agent page: the floating chat picks up the latest
+  // conversation, and everything said here shows in the page's history.
+  const sessionToken = getSessionToken();
+  const agentAllowed = userData?.userType === 'main' || ['Admin', 'Manager', 'Editor'].includes(String(userData?.accessLevel));
+  const savedChats = useQuery(api.agentChats.list, isOpen && sessionToken && agentAllowed ? { sessionToken } : 'skip');
+  const [chatId, setChatId] = useState<ChatId | null>(null);
+  const [resumeId, setResumeId] = useState<ChatId | null>(null);
+  const resumed = useRef(false);
+  const resuming = useQuery(api.agentChats.get, sessionToken && resumeId ? { sessionToken, chatId: resumeId } : 'skip');
+  const agentConfig = () => ({ name: userData?.agentName, personality: userData?.agentPersonality, model: userData?.agentModel, language: userData?.language });
+
+  useEffect(() => {
+    if (resumed.current || !isOpen || savedChats === undefined) return;
+    resumed.current = true;
+    if (initialQuery || userData?.isFreshSignup) return;
+    if (savedChats.length > 0) setResumeId(savedChats[0]._id);
+  }, [isOpen, savedChats, initialQuery]);
+
+  useEffect(() => {
+    if (!resumeId || resuming === undefined) return;
+    if (resuming && !isLoading) {
+      const restored = fromStored(resuming.messages as StoredMessage[]);
+      setMessages(restored);
+      chatSession.current = createAnalystChat(agentConfig(), historyFor(restored));
+      setChatId(resuming._id);
+    }
+    setResumeId(null);
+  }, [resuming, resumeId]);
+
+  useChatAutosave(chatId, messages, setChatId, isLoading);
+
+  const startNewChat = () => {
+    setChatId(null);
+    setResumeId(null);
+    chatSession.current = createAnalystChat(agentConfig());
+    setMessages([{
+      id: 'welcome',
+      role: 'model',
+      text: t('floating.welcome', { agent: userData?.agentName || 'Ralph' }),
+      timestamp: new Date()
+    }]);
+    setParticipants([]);
+    setConversationStage('idle');
+  };
 
   // Handle Initial Query Logic (Triggered from outside)
   useEffect(() => {
       if (initialQuery && isOpen && !isLoading) {
+          // A question asked from another page starts its own conversation.
+          if (chatId) startNewChat();
           setInput(initialQuery);
           // Auto-send after a brief delay to ensure UI is ready
           const timer = setTimeout(() => {
@@ -150,11 +206,7 @@ export const FloatingAgentChat: React.FC<FloatingAgentChatProps> = ({ isOpen, on
 
   useEffect(() => {
     if (isOpen && !chatSession.current) {
-        chatSession.current = createAnalystChat({
-            name: userData?.agentName,
-            personality: userData?.agentPersonality,
-            model: userData?.agentModel,
-        });
+        chatSession.current = createAnalystChat(agentConfig());
     }
   }, [isOpen, userData, staffList]);
 
@@ -497,7 +549,7 @@ export const FloatingAgentChat: React.FC<FloatingAgentChatProps> = ({ isOpen, on
     <div className="fixed top-4 bottom-4 right-4 w-[400px] bg-[#f5f5f5] rounded-3xl shadow-2xl z-50 flex flex-col border border-slate-200 overflow-hidden animate-fade-in font-sans">
        <div className="bg-white px-6 py-5 flex items-center justify-between border-b border-slate-100 shrink-0">
           <div className="flex items-center gap-3">
-             <div className="w-10 h-10 flex items-center justify-center text-[#50C913]">
+             <div className="w-10 h-10 flex items-center justify-center text-[#388849]">
                 <Share2 className="w-6 h-6" />
              </div>
              <div>
@@ -506,7 +558,7 @@ export const FloatingAgentChat: React.FC<FloatingAgentChatProps> = ({ isOpen, on
                     {participants.length > 0 && <span className="text-[10px] bg-slate-100 px-1.5 py-0.5 rounded-full text-slate-500">+{participants.length}</span>}
                 </h2>
                 <div className="flex items-center gap-1 mt-1">
-                    <p className="text-xs font-semibold text-slate-500">CFO agent</p>
+                    <p className="text-xs font-semibold text-slate-500">{t('CFO agent')}</p>
                     {participants.length > 0 && (
                         <div className="flex -space-x-1.5 ml-2">
                             {participants.map(p => (
@@ -522,7 +574,7 @@ export const FloatingAgentChat: React.FC<FloatingAgentChatProps> = ({ isOpen, on
                 <button 
                     onClick={() => setIsAddMemberOpen(!isAddMemberOpen)}
                     className="p-2 text-slate-500 hover:text-black hover:bg-slate-50 rounded-lg transition-colors"
-                    title="Add Member"
+                    title={t('Add Member')}
                 >
                     <UserPlus className="w-5 h-5" />
                 </button>
@@ -530,7 +582,7 @@ export const FloatingAgentChat: React.FC<FloatingAgentChatProps> = ({ isOpen, on
                 {isAddMemberOpen && (
                     <div className="absolute right-0 top-12 w-64 bg-white rounded-xl shadow-xl border border-slate-100 z-50 animate-fade-in p-2">
                         <div className="px-3 py-2 border-b border-slate-50 mb-1">
-                            <span className="text-[10px] font-bold text-slate-400 uppercase">Add to Chat</span>
+                            <span className="text-[10px] font-bold text-slate-400 uppercase">{t('Add to Chat')}</span>
                         </div>
                         <div className="max-h-60 overflow-y-auto space-y-1">
                             {availableStaff.length > 0 ? availableStaff.map(staff => (
@@ -544,30 +596,21 @@ export const FloatingAgentChat: React.FC<FloatingAgentChatProps> = ({ isOpen, on
                                         <p className="text-sm font-bold text-slate-800 truncate">{staff.name}</p>
                                         <p className="text-[10px] text-slate-500 truncate">{staff.role}</p>
                                     </div>
-                                    <div className="w-6 h-6 flex items-center justify-center rounded-full border border-slate-200 text-slate-300 group-hover:border-[#50C913] group-hover:text-[#50C913]">
+                                    <div className="w-6 h-6 flex items-center justify-center rounded-full border border-slate-200 text-slate-300 group-hover:border-[#388849] group-hover:text-[#388849]">
                                         <UserPlus className="w-3 h-3" />
                                     </div>
                                 </button>
                             )) : (
-                                <div className="p-4 text-center text-slate-400 text-xs">No active staff available.</div>
+                                <div className="p-4 text-center text-slate-400 text-xs">{t('No active staff available.')}</div>
                             )}
                         </div>
                     </div>
                 )}
             </div>
             <button 
-                onClick={() => {
-                    setMessages([{
-                        id: Date.now().toString(),
-                        role: 'model',
-                        text: `Hello! I am ${userData?.agentName || 'Ralph'}, your acting Chief Financial Officer.\nHow can I assist you today?`,
-                        timestamp: new Date()
-                    }]);
-                    setParticipants([]); // Clear participants on reset
-                    setConversationStage('idle');
-                }}
+                onClick={startNewChat}
                 className="p-2 text-slate-900 hover:bg-slate-50 rounded-lg transition-colors"
-                title="Reset Chat"
+                title={t('New chat')}
             >
                 <MessageSquarePlus className="w-5 h-5" />
             </button>
@@ -592,10 +635,10 @@ export const FloatingAgentChat: React.FC<FloatingAgentChatProps> = ({ isOpen, on
                             {msg.senderAvatar ? (
                                 <img src={msg.senderAvatar} className="w-4 h-4 rounded-full" />
                             ) : (
-                                <div className="w-4 h-4 flex items-center justify-center text-[#50C913] bg-black/5 rounded-full"><Share2 className="w-2.5 h-2.5" /></div>
+                                <div className="w-4 h-4 flex items-center justify-center text-[#388849] bg-black/5 rounded-full"><Share2 className="w-2.5 h-2.5" /></div>
                             )}
                             <span className="text-[10px] font-bold text-slate-900">{msg.senderName || userData?.agentName}</span>
-                            <span className="text-[9px] text-slate-400 bg-slate-50 border border-slate-100 px-1 rounded">{msg.senderRole || 'Agent'}</span>
+                            <span className="text-[9px] text-slate-400 bg-slate-50 border border-slate-100 px-1 rounded">{t(msg.senderRole || 'Agent')}</span>
                         </div>
                    )}
 
@@ -607,7 +650,7 @@ export const FloatingAgentChat: React.FC<FloatingAgentChatProps> = ({ isOpen, on
                                    <UserPlus className="w-4 h-4" />
                                </div>
                                <div>
-                                   <p className="text-sm font-bold text-slate-900">Add Staff Member?</p>
+                                   <p className="text-sm font-bold text-slate-900">{t('Add Staff Member?')}</p>
                                    <p className="text-xs text-slate-500">Ralph suggests adding {msg.requestData.name} ({msg.requestData.role}) to this chat.</p>
                                </div>
                            </div>
@@ -615,15 +658,15 @@ export const FloatingAgentChat: React.FC<FloatingAgentChatProps> = ({ isOpen, on
                                <div className="flex gap-2">
                                    <button 
                                        onClick={() => handleApproveStaffAdd(msg.id, msg.requestData)}
-                                       className="flex-1 bg-[#50C913] hover:bg-[#44ab10] text-black text-xs font-bold py-2 rounded-lg transition-colors"
+                                       className="flex-1 bg-[#388849] hover:bg-[#2f7440] text-white text-xs font-bold py-2 rounded-lg transition-colors"
                                    >
-                                       Approve
+                                       {t('Approve')}
                                    </button>
                                    <button 
                                        onClick={() => handleDenyStaffAdd(msg.id)}
                                        className="flex-1 bg-white border border-slate-300 hover:bg-slate-50 text-slate-700 text-xs font-bold py-2 rounded-lg transition-colors"
                                    >
-                                       Deny
+                                       {t('Deny')}
                                    </button>
                                </div>
                            ) : (
@@ -645,7 +688,7 @@ export const FloatingAgentChat: React.FC<FloatingAgentChatProps> = ({ isOpen, on
                            )}
                            {msg.text.includes('generated report') && (
                                <div className="mt-3">
-                                   <ArtifactCard type="report" title="Financial Report" />
+                                   <ArtifactCard type="report" title={t('Financial Report')} />
                                </div>
                            )}
                        </>
@@ -673,13 +716,13 @@ export const FloatingAgentChat: React.FC<FloatingAgentChatProps> = ({ isOpen, on
                 value={input}
                 onChange={(e) => setInput(e.target.value)}
                 onKeyDown={handleKeyDown}
-                placeholder={participants.length > 0 ? `@${participants[0]?.name.split(' ')[0]}... or @${userData?.agentName || 'Ralph'}` : "Ask about anything.."}
+                placeholder={participants.length > 0 ? `@${participants[0]?.name.split(' ')[0]}... or @${userData?.agentName || 'Ralph'}` : t("Ask about anything...")}
                 className="flex-1 bg-transparent text-sm font-medium text-slate-800 placeholder:text-slate-400 focus:outline-none"
              />
              <button 
                 onClick={() => handleSend()}
                 disabled={(!input.trim() && !isLoading)}
-                className="p-2 text-slate-900 hover:text-[#50C913] disabled:opacity-30 transition-colors"
+                className="p-2 text-slate-900 hover:text-[#388849] disabled:opacity-30 transition-colors"
              >
                 <Send className="w-4 h-4" />
              </button>

@@ -1,0 +1,162 @@
+/* AMSquare, in Kontar's visual identity: Kontar green, Inter, soft grey canvas, rounded cards
+   and pill buttons. Tailwind (CDN) does the layout; this file holds the brand tokens, the
+   animations the components use, and dark mode. */
+
+:root {
+  --primary-color: #388849;
+  --primary-rgb: 56, 136, 73;
+  --brand: #388849;
+  --brand-light: #4ca15e;
+  --brand-dark: #276233;
+  --canvas: #F2F2F2;
+  color-scheme: light;
+}
+
+html, body, #root { height: 100%; }
+body { font-family: 'Inter', -apple-system, BlinkMacSystemFont, sans-serif; -webkit-tap-highlight-color: transparent; }
+
+/* Full height on phones too: 100dvh follows the browser's toolbars, 100vh does not. */
+.h-screen { height: 100vh; height: 100dvh; }
+
+/* Scrollbars */
+::-webkit-scrollbar { width: 6px; height: 6px; }
+::-webkit-scrollbar-track { background: transparent; }
+::-webkit-scrollbar-thumb { background: #d4d6d5; border-radius: 3px; }
+::-webkit-scrollbar-thumb:hover { background: #b8bcba; }
+.scrollbar-none::-webkit-scrollbar { display: none; }
+.scrollbar-none { -ms-overflow-style: none; scrollbar-width: none; }
+
+/* Animations used across the app */
+@keyframes am-fade-in { from { opacity: 0; transform: translateY(4px); } to { opacity: 1; transform: none; } }
+@keyframes am-slide-left { from { opacity: 0; transform: translateX(12px); } to { opacity: 1; transform: none; } }
+@keyframes am-slide-up { from { opacity: 0; transform: translateY(16px); } to { opacity: 1; transform: none; } }
+.animate-fade-in { animation: am-fade-in .25s ease both; }
+.animate-slide-left { animation: am-slide-left .25s ease both; }
+.animate-slide-up { animation: am-slide-up .25s ease both; }
+.delay-100 { animation-delay: .1s; }
+.delay-200 { animation-delay: .2s; }
+@media (prefers-reduced-motion: reduce) {
+  .animate-fade-in, .animate-slide-left, .animate-slide-up { animation: none; }
+}
+
+/* Kontar buttons: white text on green. */
+.bg-\[\#388849\].text-black, .bg-brand.text-black { color: #fff; }
+.bg-\[\#388849\].text-black svg, .bg-brand.text-black svg { color: #fff; }
+.bg-\[\#388849\]:hover { background-color: var(--brand-dark); }
+
+/* Number inputs: no spinner arrows over the amount. */
+input[type=number]::-webkit-inner-spin-button, input[type=number]::-webkit-outer-spin-button { -webkit-appearance: none; margin: 0; }
+input[type=number] { -moz-appearance: textfield; }
+
+/* ------------------------------------------------------------------------------------------
+   Dark mode. Applied with <html class="dark"> (utils/theme.ts). Kontar's dark palette:
+   near-black canvas, raised dark-green-grey surfaces, light text, green stays the accent.
+   ------------------------------------------------------------------------------------------ */
+html.dark {
+  color-scheme: dark;
+  --canvas: #0e100f;
+  --surface: #171a18;
+  --surface-2: #1f2321;
+  --surface-3: #282d2a;
+  --line: #2b302d;
+  --line-strong: #3a403c;
+  --ink: #f2f4f3;
+  --ink-2: #d3d7d5;
+  --ink-3: #a4aaa7;
+  --ink-4: #7d8480;
+}
+html.dark body { background: var(--canvas); color: var(--ink-2); }
+html.dark ::-webkit-scrollbar-thumb { background: #3a403c; }
+
+/* Canvas and surfaces */
+html.dark .bg-\[\#f5f5f5\], html.dark .bg-\[\#F2F2F2\], html.dark .bg-\[\#f2f2f2\] { background-color: var(--canvas); }
+html.dark .bg-white, html.dark .bg-\[\#ffffff\], html.dark .bg-\[\#fff\] { background-color: var(--surface); }
+html.dark .bg-white\/90, html.dark .bg-white\/80 { background-color: rgba(23, 26, 24, .92); }
+html.dark .bg-white\/60, html.dark .bg-white\/50 { background-color: rgba(23, 26, 24, .7); }
+html.dark .bg-white\/40, html.dark .bg-white\/30 { background-color: rgba(31, 35, 33, .6); }
+html.dark .bg-\[\#fafafa\], html.dark .bg-gray-50, html.dark .bg-slate-50,
+html.dark .bg-slate-50\/30, html.dark .bg-slate-50\/50, html.dark .bg-slate-50\/60, html.dark .bg-slate-100\/50 { background-color: var(--surface-2); }
+html.dark .bg-slate-100, html.dark .bg-gray-100 { background-color: var(--surface-3); }
+html.dark .bg-slate-200 { background-color: #343a37; }
+html.dark .bg-slate-300 { background-color: #444b47; }
+html.dark .hover\:bg-slate-50:hover, html.dark .hover\:bg-slate-50\/50:hover, html.dark .hover\:bg-slate-50\/80:hover,
+html.dark .hover\:bg-gray-50:hover, html.dark .hover\:bg-white:hover { background-color: var(--surface-3); }
+html.dark .hover\:bg-slate-100:hover, html.dark .hover\:bg-slate-200:hover { background-color: #343a37; }
+
+/* Black buttons and chips become Kontar green; black stays black elsewhere (sidebar, tooltips). */
+html.dark button.bg-black, html.dark a.bg-black, html.dark label.bg-black,
+html.dark button.bg-slate-900, html.dark button.bg-\[\#171717\] { background-color: var(--brand); color: #fff; }
+html.dark button.bg-black:hover, html.dark button.hover\:bg-slate-900:hover, html.dark button.hover\:bg-slate-800:hover,
+html.dark button.hover\:bg-black:hover, html.dark button.hover\:bg-gray-800:hover { background-color: var(--brand-dark); }
+html.dark div.bg-black, html.dark span.bg-black { background-color: #000; }
+html.dark select.bg-black { background-color: var(--surface-3) !important; color: var(--ink) !important; }
+
+/* Text */
+html.dark .text-black, html.dark .text-slate-900, html.dark .text-gray-900, html.dark .text-slate-800 { color: var(--ink); }
+html.dark .text-slate-700, html.dark .text-gray-700, html.dark .text-slate-600, html.dark .text-gray-600 { color: var(--ink-2); }
+html.dark .text-slate-500 { color: var(--ink-3); }
+html.dark .text-slate-400, html.dark .text-slate-300 { color: var(--ink-4); }
+html.dark .hover\:text-black:hover, html.dark .group:hover .group-hover\:text-black, html.dark .hover\:text-slate-700:hover { color: var(--ink); }
+html.dark .placeholder\:text-slate-400::placeholder { color: var(--ink-4); }
+/* Text on green and on dark chips stays white */
+html.dark .bg-\[\#388849\].text-black, html.dark .bg-\[\#388849\] .text-black { color: #fff; }
+html.dark .text-white { color: #fff; }
+
+/* Borders and dividers */
+html.dark .border-slate-50, html.dark .border-slate-100, html.dark .border-slate-100\/80, html.dark .border-slate-200,
+html.dark .border-slate-200\/50, html.dark .border-gray-200, html.dark .border-gray-300, html.dark .border-\[\#f5f5f5\] { border-color: var(--line); }
+html.dark .border-slate-300, html.dark .border-slate-400, html.dark .hover\:border-slate-300:hover { border-color: var(--line-strong); }
+html.dark .border-black, html.dark .focus\:border-black:focus { border-color: var(--ink-3); }
+html.dark .divide-slate-50 > :not([hidden]) ~ :not([hidden]), html.dark .divide-slate-100 > :not([hidden]) ~ :not([hidden]), html.dark .divide-slate-200 > :not([hidden]) ~ :not([hidden]) { border-color: var(--line); }
+html.dark .ring-slate-100, html.dark .ring-slate-200 { --tw-ring-color: var(--line); }
+html.dark .ring-white { --tw-ring-color: var(--surface); }
+
+/* Shadows are invisible on dark; use a hairline instead */
+html.dark .shadow-sm, html.dark .shadow, html.dark .shadow-md { box-shadow: 0 0 0 1px rgba(255, 255, 255, .02); }
+html.dark .shadow-lg, html.dark .shadow-xl, html.dark .shadow-2xl { box-shadow: 0 20px 40px -12px rgba(0, 0, 0, .7); }
+
+/* Form fields */
+html.dark input:not([type=checkbox]):not([type=radio]):not([type=range]), html.dark select, html.dark textarea {
+  background-color: var(--surface-2);
+  color: var(--ink);
+  border-color: var(--line-strong);
+}
+html.dark input::placeholder, html.dark textarea::placeholder { color: var(--ink-4); }
+html.dark input:focus, html.dark select:focus, html.dark textarea:focus { border-color: var(--brand); }
+html.dark input[type=date]::-webkit-calendar-picker-indicator { filter: invert(.8); }
+html.dark option { background: var(--surface-2); color: var(--ink); }
+
+/* Coloured tints */
+html.dark .bg-red-50, html.dark .bg-red-50\/30, html.dark .hover\:bg-red-50:hover { background-color: rgba(239, 68, 68, .12); }
+html.dark .bg-green-50, html.dark .bg-green-100, html.dark .bg-green-50\/10 { background-color: rgba(56, 136, 73, .16); }
+html.dark .bg-blue-50, html.dark .bg-blue-100, html.dark .hover\:bg-blue-50:hover { background-color: rgba(59, 130, 246, .13); }
+html.dark .bg-amber-50, html.dark .bg-amber-100, html.dark .bg-yellow-50, html.dark .hover\:bg-amber-50:hover { background-color: rgba(245, 158, 11, .13); }
+html.dark .bg-purple-50 { background-color: rgba(168, 85, 247, .13); }
+html.dark .border-red-100, html.dark .border-red-200 { border-color: rgba(239, 68, 68, .3); }
+html.dark .border-green-100 { border-color: rgba(56, 136, 73, .35); }
+html.dark .border-blue-100, html.dark .border-blue-200 { border-color: rgba(59, 130, 246, .3); }
+html.dark .border-amber-100, html.dark .border-amber-200, html.dark .border-amber-100\/50, html.dark .border-yellow-200 { border-color: rgba(245, 158, 11, .3); }
+html.dark .text-red-700, html.dark .text-red-800, html.dark .text-red-900 { color: #fca5a5; }
+html.dark .text-red-600, html.dark .text-red-500 { color: #f87171; }
+html.dark .text-green-700, html.dark .text-green-600 { color: #7ccf8e; }
+html.dark .text-blue-700, html.dark .text-blue-800, html.dark .text-blue-900 { color: #a5c8fd; }
+html.dark .text-blue-600 { color: #7fb0fb; }
+html.dark .text-amber-700, html.dark .text-amber-900, html.dark .text-yellow-700 { color: #fcd38d; }
+html.dark .text-amber-600 { color: #f9bf5b; }
+html.dark .text-purple-600 { color: #c9a3fa; }
+html.dark .text-\[\#388849\] { color: #5cb872; }
+html.dark .bg-\[\#388849\]\/10, html.dark .bg-\[\#388849\]\/5 { background-color: rgba(56, 136, 73, .18); }
+html.dark .bg-\[\#388849\]\/20 { background-color: rgba(56, 136, 73, .28); }
+
+/* Charts (Recharts) */
+html.dark .recharts-cartesian-grid line { stroke: var(--line); }
+html.dark .recharts-text, html.dark .recharts-legend-item-text { fill: var(--ink-4); color: var(--ink-3) !important; }
+html.dark .recharts-area-curve[stroke="#171717"], html.dark .recharts-line-curve[stroke="#171717"] { stroke: var(--ink-2); }
+html.dark .recharts-pie-sector path[fill="#e5e5e5"] { fill: var(--surface-3); }
+
+/* Disabled buttons on dark */
+html.dark button:disabled.disabled\:bg-slate-200, html.dark .disabled\:bg-slate-200:disabled { background-color: var(--surface-3); color: var(--ink-4); }
+
+/* Dark series (net profit line) would vanish on the dark canvas */
+html.dark .recharts-wrapper [stroke="#171717"] { stroke: #e5e5e5; }
+html.dark .recharts-wrapper [fill="#171717"] { fill: #e5e5e5; }

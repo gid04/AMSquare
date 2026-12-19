@@ -104,6 +104,7 @@ export const list = query({
             kind: b.kind ?? "Business",
             parentId: b.parentId,
             isActive: active?._id === b._id,
+            kontar: b.kontarPlatformFeed ? ("platform" as const) : b.source === "kontar" ? ("shop" as const) : null,
         }));
     },
 });

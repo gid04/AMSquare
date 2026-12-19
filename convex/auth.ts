@@ -19,6 +19,18 @@ import {
     sha256Hex,
     toBusinessPatch,
 } from "./lib/session";
+import { currencyForLocation } from "./lib/currency";
+
+// The currency the business's amounts are shown in: set in Settings, else its Kontar shop's, else its location's.
+async function businessCurrency(ctx: { db: any }, business: Doc<"businesses">): Promise<string> {
+    if (business.currency) return business.currency;
+    if (business.source === "kontar") {
+        const conn = await ctx.db.query("kontarConnections").withIndex("by_business", (q: any) => q.eq("businessId", business._id)).first();
+        if (conn?.currency) return String(conn.currency).toUpperCase();
+    }
+    if (business.kontarPlatformFeed) return "XOF";
+    return currencyForLocation(business.location) ?? "USD";
+}
 
 const OTP_TTL_MS = 10 * 60 * 1000; // 10 minutes
 const OTP_MAX_ATTEMPTS = 5;
@@ -264,6 +276,9 @@ export const me = query({
             funding: business.funding,
             hasConnectedBank: business.hasConnectedBank,
             staffResidencies: business.staffResidencies,
+            currency: await businessCurrency(ctx, business),
+            kontarPlatformFeed: Boolean(business.kontarPlatformFeed),
+            kontarSource: business.source === "kontar",
         };
     },
 });

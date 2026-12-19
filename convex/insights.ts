@@ -1,6 +1,8 @@
 import { v } from "convex/values";
 import { query } from "./_generated/server";
 import { EDITORS, requireMember, requireRole } from "./lib/session";
+import { isPlatformOwner } from "./kontar";
+import { currencyForLocation } from "./lib/currency";
 
 const RECENT_TRANSACTIONS = 15;
 const TOP_CATEGORIES = 6;
@@ -62,6 +64,13 @@ export const agentContext = query({
             .collect();
 
         const b = m.business;
+        // Kontar's platform figures, only for the platform owner in the business linked to them.
+        const feed = b.kontarPlatformFeed && isPlatformOwner(m.user)
+            ? await ctx.db.query("kontarPlatformFeeds").withIndex("by_business", (q) => q.eq("businessId", businessId)).first()
+            : null;
+        const kontarPlatform = feed?.data
+            ? (({ fx, ...rest }: any) => ({ ...rest, refreshedAt: new Date(feed.fetchedAt).toISOString() }))(feed.data)
+            : null;
         return {
             business: {
                 name: b.name,
@@ -73,7 +82,9 @@ export const agentContext = query({
                 operationRange: b.operationRange ?? [],
                 funding: b.funding ?? null,
                 bankConnected: !!b.hasConnectedBank,
+                currency: b.currency ?? (b.kontarPlatformFeed ? "XOF" : currencyForLocation(b.location)) ?? null,
             },
+            ...(kontarPlatform ? { kontarPlatform } : {}),
             user: { firstName: m.user.firstName ?? null, role: m.role },
             transactions: {
                 count: transactions.length,

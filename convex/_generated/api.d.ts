@@ -9,6 +9,7 @@
  */
 
 import type * as actions from "../actions.js";
+import type * as agentChats from "../agentChats.js";
 import type * as auth from "../auth.js";
 import type * as automations from "../automations.js";
 import type * as businesses from "../businesses.js";
@@ -18,6 +19,7 @@ import type * as http from "../http.js";
 import type * as insights from "../insights.js";
 import type * as invoices from "../invoices.js";
 import type * as kontar from "../kontar.js";
+import type * as lib_currency from "../lib/currency.js";
 import type * as lib_kontar from "../lib/kontar.js";
 import type * as lib_session from "../lib/session.js";
 import type * as notifications from "../notifications.js";
@@ -34,6 +36,7 @@ import type {
 
 declare const fullApi: ApiFromModules<{
   actions: typeof actions;
+  agentChats: typeof agentChats;
   auth: typeof auth;
   automations: typeof automations;
   businesses: typeof businesses;
@@ -43,6 +46,7 @@ declare const fullApi: ApiFromModules<{
   insights: typeof insights;
   invoices: typeof invoices;
   kontar: typeof kontar;
+  "lib/currency": typeof lib_currency;
   "lib/kontar": typeof lib_kontar;
   "lib/session": typeof lib_session;
   notifications: typeof notifications;

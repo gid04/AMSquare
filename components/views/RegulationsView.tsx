@@ -2,6 +2,7 @@
 import React, { useMemo, useState, useEffect } from 'react';
 import { ShieldCheck, AlertTriangle, Globe, ChevronRight, ArrowLeft, Info, CheckCircle2, Activity, Eye, Zap, TrendingUp, Calendar, DollarSign, FileCheck, Landmark, Briefcase, ChevronDown } from 'lucide-react';
 import { UserData, Transaction } from '../../types';
+import { useI18n } from '../../utils/i18n';
 
 interface RegulationsViewProps {
     userData?: UserData;
@@ -272,6 +273,7 @@ const generateDynamicRegulations = (locationStr: string, niche: string, structur
 };
 
 export const RegulationsView: React.FC<RegulationsViewProps> = ({ userData, onAskAgent, transactions = [] }) => {
+  const { t } = useI18n();
     const [selectedRegulation, setSelectedRegulation] = useState<Regulation | null>(null);
     const [agentAssignedMap, setAgentAssignedMap] = useState<Record<string, boolean>>({});
     const [automatedMap, setAutomatedMap] = useState<Record<string, boolean>>({});
@@ -474,7 +476,7 @@ export const RegulationsView: React.FC<RegulationsViewProps> = ({ userData, onAs
 
                         <div className="bg-white p-6 rounded-2xl border border-slate-100 shadow-sm">
                             <h3 className="flex items-center gap-2 font-bold text-slate-900 mb-4">
-                                <Activity className="w-5 h-5 text-[#50C913]" /> Key to Business
+                                <Activity className="w-5 h-5 text-[#388849]" /> Key to Business
                             </h3>
                             <p className="text-slate-600 text-sm leading-relaxed">{selectedRegulation.keyToBusiness}</p>
                         </div>
@@ -490,7 +492,7 @@ export const RegulationsView: React.FC<RegulationsViewProps> = ({ userData, onAs
                     <div className="w-full md:w-96 space-y-6">
                         {/* Required Actions Card */}
                         <div className="bg-white p-6 rounded-2xl border border-slate-100 shadow-sm">
-                            <h3 className="font-bold text-slate-900 mb-4">Required Actions</h3>
+                            <h3 className="font-bold text-slate-900 mb-4">{t('Required Actions')}</h3>
                             <ul className="space-y-4">
                                 {selectedRegulation.requiredActions.map((action, i) => (
                                     <li key={i} className="flex gap-3">
@@ -506,10 +508,10 @@ export const RegulationsView: React.FC<RegulationsViewProps> = ({ userData, onAs
                         </div>
 
                         {/* Agent Assignment Card */}
-                        <div className={`p-6 rounded-2xl shadow-xl transition-all relative overflow-hidden ${isAutomated ? 'bg-[#50C913] text-black shadow-[#50C913]/30' : 'bg-black text-white shadow-slate-900/10'}`}>
+                        <div className={`p-6 rounded-2xl shadow-xl transition-all relative overflow-hidden ${isAutomated ? 'bg-[#388849] text-white shadow-[#388849]/30' : 'bg-black text-white shadow-slate-900/10'}`}>
                             <div className="relative z-10">
                                 <h3 className={`flex items-center gap-2 font-bold mb-2 ${isAutomated ? 'text-black' : 'text-white'}`}>
-                                    {isAutomated ? <Zap className="w-5 h-5" /> : <Eye className={`w-5 h-5 ${isAutomated ? 'text-black' : 'text-[#50C913]'}`} />}
+                                    {isAutomated ? <Zap className="w-5 h-5" /> : <Eye className={`w-5 h-5 ${isAutomated ? 'text-black' : 'text-[#388849]'}`} />}
                                     {isAutomated ? 'Autopilot Active' : 'Agent Surveillance'}
                                 </h3>
 
@@ -518,11 +520,11 @@ export const RegulationsView: React.FC<RegulationsViewProps> = ({ userData, onAs
                                 </p>
 
                                 {!isAutomated && isAssigned && (
-                                    <div className="flex items-center gap-3 bg-[#50C913]/20 border border-[#50C913] rounded-xl p-3 mb-4">
-                                        <CheckCircle2 className="w-5 h-5 text-[#50C913]" />
+                                    <div className="flex items-center gap-3 bg-[#388849]/20 border border-[#388849] rounded-xl p-3 mb-4">
+                                        <CheckCircle2 className="w-5 h-5 text-[#388849]" />
                                         <div>
-                                            <span className="block text-xs font-bold text-[#50C913]">Active Monitoring</span>
-                                            <span className="block text-[10px] text-slate-300">Ralph is tracking this.</span>
+                                            <span className="block text-xs font-bold text-[#388849]">{t('Active Monitoring')}</span>
+                                            <span className="block text-[10px] text-slate-300">{t('Ralph is tracking this.')}</span>
                                         </div>
                                     </div>
                                 )}
@@ -532,9 +534,9 @@ export const RegulationsView: React.FC<RegulationsViewProps> = ({ userData, onAs
                                         {!isAssigned && (
                                             <button
                                                 onClick={() => handleAssignAgent(selectedRegulation.id)}
-                                                className="w-full bg-[#50C913] hover:bg-[#44ab10] text-black font-bold py-3 rounded-xl transition-all shadow-lg shadow-[#50C913]/20 active:scale-95"
+                                                className="w-full bg-[#388849] hover:bg-[#2f7440] text-white font-bold py-3 rounded-xl transition-all shadow-lg shadow-[#388849]/20 active:scale-95"
                                             >
-                                                Enable Continuous Monitoring
+                                                {t('Enable Continuous Monitoring')}
                                             </button>
                                         )}
                                         {selectedRegulation.isAutomatable && (
@@ -551,12 +553,12 @@ export const RegulationsView: React.FC<RegulationsViewProps> = ({ userData, onAs
                                         onClick={() => handleToggleAutomation(selectedRegulation.id)}
                                         className="w-full bg-black/10 hover:bg-black/20 text-black font-bold py-3 rounded-xl transition-all active:scale-95 border border-black/10"
                                     >
-                                        Disable Autopilot
+                                        {t('Disable Autopilot')}
                                     </button>
                                 )}
                             </div>
                             {/* Decorative BG */}
-                            <div className={`absolute -bottom-10 -right-10 w-32 h-32 rounded-full blur-2xl ${isAutomated ? 'bg-white/30' : 'bg-[#50C913]/10'}`}></div>
+                            <div className={`absolute -bottom-10 -right-10 w-32 h-32 rounded-full blur-2xl ${isAutomated ? 'bg-white/30' : 'bg-[#388849]/10'}`}></div>
                         </div>
                     </div>
                 </div>
@@ -569,17 +571,17 @@ export const RegulationsView: React.FC<RegulationsViewProps> = ({ userData, onAs
         <div className="space-y-6 animate-fade-in">
             <div className="flex justify-between items-end">
                 <div>
-                    <h1 className="text-2xl font-bold text-slate-900 tracking-tight">Regulations & Taxes</h1>
+                    <h1 className="text-2xl font-bold text-slate-900 tracking-tight">{t('Regulations & Taxes')}</h1>
                     <p className="text-slate-500 text-sm mt-1">
-                        Compliance for <strong className="text-slate-700">{userData?.legalStructure}</strong> in <strong className="text-slate-700">{userData?.niche}</strong> across <strong className="text-slate-700">{operationalRegions.length} regions</strong>.
+                        {t('Compliance for')} <strong className="text-slate-700">{userData?.legalStructure}</strong> {t('in')} <strong className="text-slate-700">{userData?.niche}</strong> {t('across')} <strong className="text-slate-700">{t('{n} regions', { n: operationalRegions.length })}</strong>.
                     </p>
                 </div>
-                <div className="bg-[#50C913]/10 text-black px-4 py-2 rounded-xl border border-[#50C913]/20 flex items-center gap-3 shadow-sm">
-                    <div className="p-1 bg-[#50C913]/20 rounded-full">
-                        <ShieldCheck className="w-4 h-4 text-[#50C913]" />
+                <div className="bg-[#388849]/10 text-black px-4 py-2 rounded-xl border border-[#388849]/20 flex items-center gap-3 shadow-sm">
+                    <div className="p-1 bg-[#388849]/20 rounded-full">
+                        <ShieldCheck className="w-4 h-4 text-[#388849]" />
                     </div>
                     <div>
-                        <span className="block text-[10px] font-bold text-slate-500 uppercase tracking-wide">Compliance Coverage</span>
+                        <span className="block text-[10px] font-bold text-slate-500 uppercase tracking-wide">{t('Compliance Coverage')}</span>
                         <span className="font-bold text-base leading-none">
                             {`${Math.min(100, Math.round(((userData?.completedRequirements?.length || 0) / 5) * 100))}% Covered`}
                         </span>
@@ -591,7 +593,7 @@ export const RegulationsView: React.FC<RegulationsViewProps> = ({ userData, onAs
                 <div className="xl:col-span-2 space-y-6">
                     <div>
                         <div className="flex items-center justify-between mb-4">
-                            <h3 className="font-bold text-slate-800 text-base">Regional Frameworks</h3>
+                            <h3 className="font-bold text-slate-800 text-base">{t('Regional Frameworks')}</h3>
                         </div>
 
                         <div className="space-y-4">
@@ -625,7 +627,7 @@ export const RegulationsView: React.FC<RegulationsViewProps> = ({ userData, onAs
                                                         onClick={() => setSelectedRegulation(reg)}
                                                         className="bg-white p-4 rounded-xl border border-slate-200 hover:border-slate-300 hover:shadow-md transition-all cursor-pointer group flex items-start justify-between relative overflow-hidden"
                                                     >
-                                                        <div className="absolute left-0 top-0 bottom-0 w-1 bg-transparent group-hover:bg-[#50C913] transition-colors"></div>
+                                                        <div className="absolute left-0 top-0 bottom-0 w-1 bg-transparent group-hover:bg-[#388849] transition-colors"></div>
                                                         <div className="flex items-start gap-4 pl-2">
                                                             <div className={`w-10 h-10 rounded-lg flex items-center justify-center text-xs font-bold shadow-sm flex-shrink-0 ${reg.risk === 'Critical' ? 'bg-red-50 text-red-600 border border-red-100' :
                                                                 reg.risk === 'High' ? 'bg-black text-white border border-black' :
@@ -635,9 +637,9 @@ export const RegulationsView: React.FC<RegulationsViewProps> = ({ userData, onAs
                                                                 {reg.region === 'EU' ? 'EU' : reg.region.substring(0, 2).toUpperCase()}
                                                             </div>
                                                             <div>
-                                                                <h4 className="font-bold text-slate-900 text-sm group-hover:text-[#50C913] transition-colors flex items-center gap-2">
+                                                                <h4 className="font-bold text-slate-900 text-sm group-hover:text-[#388849] transition-colors flex items-center gap-2">
                                                                     {reg.name}
-                                                                    {automatedMap[reg.id] && <Zap className="w-3 h-3 text-[#50C913] fill-[#50C913]" />}
+                                                                    {automatedMap[reg.id] && <Zap className="w-3 h-3 text-[#388849] fill-[#388849]" />}
                                                                 </h4>
                                                                 <p className="text-xs text-slate-500 mt-0.5 max-w-lg line-clamp-2">{reg.description}</p>
                                                                 <div className="flex items-center gap-2 mt-2">
@@ -646,7 +648,7 @@ export const RegulationsView: React.FC<RegulationsViewProps> = ({ userData, onAs
                                                                     {reg.level && <span className="text-[9px] font-bold px-1.5 py-0.5 rounded bg-blue-50 text-blue-600 border border-blue-100 uppercase">{reg.level}</span>}
 
                                                                     {agentAssignedMap[reg.id] && !automatedMap[reg.id] && (
-                                                                        <span className="text-[9px] font-bold px-2 py-0.5 rounded-full border bg-[#50C913]/10 text-black border-[#50C913]/20 flex items-center gap-1">
+                                                                        <span className="text-[9px] font-bold px-2 py-0.5 rounded-full border bg-[#388849]/10 text-black border-[#388849]/20 flex items-center gap-1">
                                                                             <Activity className="w-3 h-3" /> Monitored
                                                                         </span>
                                                                     )}
@@ -661,7 +663,7 @@ export const RegulationsView: React.FC<RegulationsViewProps> = ({ userData, onAs
                                                                 </div>
                                                             </div>
                                                         </div>
-                                                        <div className="p-1.5 bg-slate-50 rounded text-slate-400 group-hover:bg-[#50C913]/10 group-hover:text-black transition-colors self-center">
+                                                        <div className="p-1.5 bg-slate-50 rounded text-slate-400 group-hover:bg-[#388849]/10 group-hover:text-black transition-colors self-center">
                                                             <ChevronRight className="w-4 h-4" />
                                                         </div>
                                                     </div>
@@ -672,7 +674,7 @@ export const RegulationsView: React.FC<RegulationsViewProps> = ({ userData, onAs
                                 ))
                             ) : (
                                 <div className="p-8 text-center text-slate-500 bg-slate-50 rounded-xl border border-dashed border-slate-300">
-                                    No specific regulations found for your criteria.
+                                    {t('No specific regulations found for your criteria.')}
                                 </div>
                             )}
                         </div>
@@ -685,7 +687,7 @@ export const RegulationsView: React.FC<RegulationsViewProps> = ({ userData, onAs
                         <div className="p-5 border-b border-slate-100 bg-slate-50/50 flex justify-between items-center">
                             <h3 className="font-bold text-slate-900 flex items-center gap-2 text-sm">
                                 <DollarSign className="w-4 h-4 text-slate-700" />
-                                Tax Intelligence
+                                {t('Tax Intelligence')}
                             </h3>
                             <div className="relative">
                                 <select
@@ -716,18 +718,18 @@ export const RegulationsView: React.FC<RegulationsViewProps> = ({ userData, onAs
                             </div>
 
                             <div className="w-full bg-slate-100 h-1.5 rounded-full overflow-hidden">
-                                <div className="bg-[#50C913] h-full" style={{ width: `${Math.min(currentTaxInfo.federalRate * 1.5, 100)}%` }}></div>
+                                <div className="bg-[#388849] h-full" style={{ width: `${Math.min(currentTaxInfo.federalRate * 1.5, 100)}%` }}></div>
                             </div>
 
                             <div className="grid grid-cols-2 gap-4">
                                 <div className="p-3 bg-slate-50 rounded-xl border border-slate-100">
-                                    <p className="text-[10px] font-bold text-slate-500 mb-1">Next Filing</p>
+                                    <p className="text-[10px] font-bold text-slate-500 mb-1">{t('Next Filing')}</p>
                                     <div className="flex items-center gap-1.5 font-bold text-slate-900 text-sm">
                                         <Calendar className="w-3.5 h-3.5 text-slate-400" /> {currentTaxInfo.filingDeadline}
                                     </div>
                                 </div>
                                 <div className="p-3 bg-slate-50 rounded-xl border border-slate-100">
-                                    <p className="text-[10px] font-bold text-slate-500 mb-1">Est. Liability</p>
+                                    <p className="text-[10px] font-bold text-slate-500 mb-1">{t('Est. Liability')}</p>
                                     <div className="flex flex-col">
                                         <span className="flex items-center gap-1.5 font-bold text-slate-900 text-sm">
                                             <TrendingUp className="w-3.5 h-3.5 text-slate-400" />
@@ -755,14 +757,14 @@ export const RegulationsView: React.FC<RegulationsViewProps> = ({ userData, onAs
                     <div className="bg-white rounded-2xl border border-slate-100 shadow-sm p-5">
                         <h3 className="font-bold text-slate-900 mb-4 flex items-center gap-2 text-sm">
                             <AlertTriangle className="w-4 h-4 text-black" />
-                            Pending Actions
+                            {t('Pending Actions')}
                         </h3>
                         {userData?.completedRequirements && userData.completedRequirements.length > 0 ? (
                             <div className="text-center py-6">
                                 <div className="w-8 h-8 bg-green-100 rounded-full flex items-center justify-center mx-auto mb-2">
                                     <ShieldCheck className="w-4 h-4 text-green-600" />
                                 </div>
-                                <p className="text-xs text-slate-500">You are fully compliant!</p>
+                                <p className="text-xs text-slate-500">{t('You are fully compliant!')}</p>
                             </div>
                         ) : (
                             <ul className="space-y-3">
@@ -771,9 +773,9 @@ export const RegulationsView: React.FC<RegulationsViewProps> = ({ userData, onAs
                                         <div className="w-2 h-2 bg-slate-400 rounded-full"></div>
                                     </div>
                                     <div>
-                                        <p className="text-sm font-bold text-slate-900">Review Data Policy</p>
-                                        <p className="text-xs text-slate-500 mt-1 leading-relaxed">Update regarding user data handling.</p>
-                                        <button className="mt-2 text-xs text-white bg-black px-3 py-1.5 rounded-lg hover:bg-slate-800 font-medium">Review Now</button>
+                                        <p className="text-sm font-bold text-slate-900">{t('Review Data Policy')}</p>
+                                        <p className="text-xs text-slate-500 mt-1 leading-relaxed">{t('Update regarding user data handling.')}</p>
+                                        <button className="mt-2 text-xs text-white bg-black px-3 py-1.5 rounded-lg hover:bg-slate-800 font-medium">{t('Review Now')}</button>
                                     </div>
                                 </li>
                             </ul>
@@ -782,17 +784,17 @@ export const RegulationsView: React.FC<RegulationsViewProps> = ({ userData, onAs
 
                     <div className="bg-black rounded-2xl p-5 text-white relative overflow-hidden shadow-lg shadow-black/20 border border-slate-800">
                         <div className="absolute top-0 right-0 p-4 opacity-20">
-                            <Globe className="w-24 h-24 text-[#50C913]" />
+                            <Globe className="w-24 h-24 text-[#388849]" />
                         </div>
-                        <h3 className="font-bold text-base relative z-10">Going Global?</h3>
+                        <h3 className="font-bold text-base relative z-10">{t('Going Global?')}</h3>
                         <p className="text-slate-400 text-xs mt-2 relative z-10 mb-4 leading-relaxed">
-                            Check regulatory requirements for new markets.
+                            {t('Check regulatory requirements for new markets.')}
                         </p>
                         <button
                             onClick={() => onAskAgent?.("I am planning to expand my business globally. Can you analyze regulatory requirements for potential new markets?")}
-                            className="relative z-10 w-full bg-[#50C913] text-black py-2 rounded-lg text-xs font-bold hover:bg-[#44ab10] transition-colors shadow-sm"
+                            className="relative z-10 w-full bg-[#388849] text-white py-2 rounded-lg text-xs font-bold hover:bg-[#2f7440] transition-colors shadow-sm"
                         >
-                            Check Regulations
+                            {t('Check Regulations')}
                         </button>
                     </div>
                 </div>

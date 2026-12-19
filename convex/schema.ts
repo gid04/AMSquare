@@ -112,6 +112,8 @@ export default defineSchema({
     })),
     hasConnectedBank: v.optional(v.boolean()),
     staffResidencies: v.optional(v.array(v.string())),
+    // ISO 4217 code amounts are shown in. Unset: taken from Kontar or guessed from the location.
+    currency: v.optional(v.string()),
     // Connected Kontar business: its records are kept in sync from Kontar and edited there.
     source: v.optional(v.literal("kontar")),
     // Kontar's platform-wide figures, linked by the platform owner only (convex/kontar.ts).
@@ -366,4 +368,24 @@ export default defineSchema({
   })
     .index("by_user", ["userId"])
     .index("by_business", ["businessId"]),
+
+  // Conversations with Ralph, the financial agent. Each belongs to one person in one business,
+  // so they follow the account to any device and never leak between businesses or teammates.
+  agentChats: defineTable({
+    userId: v.id("users"),
+    businessId: v.id("businesses"),
+    title: v.string(),
+    preview: v.string(),
+    messages: v.array(v.object({
+      id: v.string(),
+      role: v.union(v.literal("user"), v.literal("model")),
+      text: v.string(),
+      timestamp: v.number(),
+      senderName: v.optional(v.string()),
+      senderRole: v.optional(v.string()),
+      attachmentCount: v.optional(v.number()),
+    })),
+    createdAt: v.number(),
+    updatedAt: v.number(),
+  }).index("by_user_business_updated", ["userId", "businessId", "updatedAt"]),
 });
