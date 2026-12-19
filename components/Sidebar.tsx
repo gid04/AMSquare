@@ -3,6 +3,7 @@ import React from 'react';
 import { View } from '../types';
 import { BusinessSwitcher } from './BusinessSwitcher';
 import { LayoutGrid, Scale, Users, Share2, FileText, Repeat, Layers, Settings, Headphones, ChevronRight, Diamond, Briefcase, Inbox, ChevronLeft } from 'lucide-react';
+import { useI18n } from '../utils/i18n';
 
 interface SidebarProps {
   currentView: View;
@@ -46,6 +47,7 @@ export const Sidebar: React.FC<SidebarProps> = ({
   userAvatar,
   hasPermission
 }) => {
+  const { t } = useI18n();
 
   const navGroups: NavItem[][] = [
     // Section 1: Overview, Regulations, Notification Center, Financial Agent
@@ -123,7 +125,7 @@ export const Sidebar: React.FC<SidebarProps> = ({
                         : 'hover:bg-white/5 text-slate-500 hover:text-white'
                       }
                     `}
-                    title={isCollapsed ? item.label : undefined}
+                    title={isCollapsed ? t(item.label) : undefined}
                   >
                     <div className="relative">
                       <Icon className={`w-5 h-5 shrink-0 ${item.isAgent && isActive ? 'text-[var(--primary-color)]' : ''}`} />
@@ -135,7 +137,7 @@ export const Sidebar: React.FC<SidebarProps> = ({
 
                     {!isCollapsed && (
                       <span className={`text-sm font-medium transition-opacity duration-200 ${isActive ? 'font-bold' : ''}`}>
-                        {item.label}
+                        {t(item.label)}
                       </span>
                     )}
 
@@ -166,7 +168,7 @@ export const Sidebar: React.FC<SidebarProps> = ({
             {!isCollapsed && (
               <div className="overflow-hidden">
                 <p className="text-sm font-bold text-white truncate">{userName || 'User'}</p>
-                <p className="text-xs text-slate-500 truncate">{userRole || 'Member'}</p>
+                <p className="text-xs text-slate-500 truncate">{t(userRole || 'Member')}</p>
               </div>
             )}
           </div>
@@ -177,7 +179,7 @@ export const Sidebar: React.FC<SidebarProps> = ({
               ${isCollapsed ? 'w-8 h-8' : 'w-full py-2 bg-white/5 gap-2'}
             `}
           >
-            {isCollapsed ? <ChevronRight className="w-5 h-5" /> : <><ChevronLeft className="w-4 h-4" /> <span className="text-xs font-bold">Collapse Sidebar</span></>}
+            {isCollapsed ? <ChevronRight className="w-5 h-5" /> : <><ChevronLeft className="w-4 h-4" /> <span className="text-xs font-bold">{t('Collapse Sidebar')}</span></>}
           </button>
         </div>
       </aside>

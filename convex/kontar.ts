@@ -25,7 +25,7 @@ function requireOwner(user: Doc<"users">) {
     if (user.userType !== "main") throw new Error("Only the account owner can connect Kontar.");
 }
 
-const isPlatformOwner = (user: Doc<"users">) => {
+export const isPlatformOwner = (user: Doc<"users">) => {
     const c = kontarConfig();
     return feedConfigured(c) && user.userType === "main" && normalizeEmail(user.email) === c.platformOwnerEmail;
 };
@@ -67,6 +67,11 @@ export const status = query({
                 : null,
             canLinkPlatformFeed: isPlatformOwner(m.user),
             platformFeedLinked: Boolean(m.business.kontarPlatformFeed),
+            // Where the feed lives when it isn't this business, so the dashboard doesn't offer it everywhere.
+            platformFeedElsewhere: isPlatformOwner(m.user) && !m.business.kontarPlatformFeed
+                ? (await ctx.db.query("businesses").withIndex("by_owner", (q) => q.eq("ownerId", m.user._id)).collect())
+                    .find((b) => b.kontarPlatformFeed)?.name ?? null
+                : null,
         };
     },
 });

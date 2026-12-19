@@ -3,6 +3,8 @@ import { useAction, useMutation, useQuery } from 'convex/react';
 import { Activity, ChevronDown, Link2, Loader2, Lock, RefreshCw, Unlink } from 'lucide-react';
 import { api } from '../convex/_generated/api';
 import { getSessionToken } from '../utils/session';
+import { translate, useI18n } from '../utils/i18n';
+import { KontarMark } from './KontarMark';
 
 export const FROM_KONTAR_KEY = 'amsquare_from_kontar';
 
@@ -11,13 +13,13 @@ const fmt = (n: unknown, currency?: string) => {
   return `${Math.round(v).toLocaleString()}${currency ? ` ${currency}` : ''}`;
 };
 const pct = (n: unknown) => (typeof n === 'number' && Number.isFinite(n) ? `${Math.round(n * 10) / 10}%` : '-');
-const ago = (ms?: number) => {
-  if (!ms) return 'never';
+const ago = (ms: number | undefined, t: (k: string, v?: Record<string, string | number>) => string = (k, v) => translate('en', k, v)) => {
+  if (!ms) return t('never');
   const m = Math.round((Date.now() - ms) / 60000);
-  if (m < 1) return 'just now';
-  if (m < 60) return `${m} min ago`;
+  if (m < 1) return t('just now');
+  if (m < 60) return t('{n} min ago', { n: m });
   const h = Math.round(m / 60);
-  return h < 24 ? `${h} h ago` : `${Math.round(h / 24)} d ago`;
+  return h < 24 ? t('{n} h ago', { n: h }) : t('{n} d ago', { n: Math.round(h / 24) });
 };
 
 const Stat: React.FC<{ label: string; value: string }> = ({ label, value }) => (
@@ -85,7 +87,7 @@ const Money: React.FC<{ by?: Record<string, number>; fx: Fx }> = ({ by, fx }) =>
 const CURRENCY_KEY = 'amsquare_kontar_feed_currency';
 const COMMON_CURRENCIES = ['XOF', 'XAF', 'NGN', 'GHS', 'KES', 'ZAR', 'MAD', 'USD', 'EUR', 'GBP'];
 
-const PLAN_COLORS: Record<string, string> = { Free: '#cbd5e1', Basic: '#94a3b8', Pro: '#50C913', Enterprise: '#0f172a' };
+const PLAN_COLORS: Record<string, string> = { Free: '#a3b8a9', Basic: '#6b8f76', Pro: '#388849', Enterprise: '#1d4a2a' };
 
 // Kontar's platform-wide figures, for Kontar's platform owner only.
 const PlatformFeedCard: React.FC<{
@@ -96,6 +98,7 @@ const PlatformFeedCard: React.FC<{
   busy: boolean;
   onToggle: () => void;
 }> = ({ linked, feed, fetchedAt, lastError, busy, onToggle }) => {
+  const { t } = useI18n();
   const m = feed?.merchants ?? {};
   const a = feed?.activity ?? {};
   const plans = feed?.plans ?? {};
@@ -125,26 +128,26 @@ const PlatformFeedCard: React.FC<{
 
   return (
     <section className="bg-white rounded-2xl border border-slate-100 shadow-sm overflow-hidden">
-      <header className="flex flex-wrap items-center gap-3 px-5 py-4 border-b border-slate-100">
-        <div className="w-10 h-10 rounded-xl bg-[#0a0a0a] flex items-center justify-center shrink-0">
-          <Activity className="w-5 h-5 text-[#50C913]" />
+      <header className="flex flex-wrap items-center gap-x-3 gap-y-2 px-4 sm:px-5 py-4 border-b border-slate-100">
+        <div className="w-10 h-10 rounded-xl bg-[#388849] text-white flex items-center justify-center shrink-0">
+          <KontarMark className="w-3.5 h-5" />
         </div>
-        <div className="flex-1 min-w-0">
-          <div className="flex items-center gap-2">
-            <h3 className="text-sm font-bold text-slate-900">Kontar platform</h3>
+        <div className="flex-1 min-w-[12rem]">
+          <div className="flex items-center gap-2 flex-wrap">
+            <h3 className="text-sm font-bold text-slate-900">{linked ? t('Kontar platform') : t('Link this business to the Kontar platform')}</h3>
             <span className="inline-flex items-center gap-1 rounded-full bg-slate-100 px-2 py-0.5 text-[10px] font-semibold text-slate-600">
-              <Lock className="w-3 h-3" /> Only you
+              <Lock className="w-3 h-3" /> {t('Only you')}
             </span>
           </div>
-          <p className="text-xs text-slate-500 mt-0.5 truncate">
+          <p className="text-xs text-slate-500 mt-0.5">
             {linked
-              ? `Platform-wide figures, refreshed hourly${fetchedAt ? `. Updated ${ago(fetchedAt)}` : ''}.`
-              : 'Bring Kontar\u2019s platform-wide figures into this business.'}
+              ? `${t('Merchants, plans, sales and revenue across Kontar, refreshed hourly.')}${fetchedAt ? ` ${t('Updated {ago}.', { ago: ago(fetchedAt, t) })}` : ''}`
+              : t('This business becomes Kontar in AMSquare: its overview shows Kontar\u2019s merchants, plans, sales and revenue, and Ralph can use them.')}
           </p>
         </div>
         {linked && choices.length > 0 && (
-          <label className="relative" title="Show amounts in this currency">
-            <span className="sr-only">Currency</span>
+          <label className="relative" title={t('Show amounts in this currency')}>
+            <span className="sr-only">{t('Currency')}</span>
             <select
               value={to}
               onChange={(e) => pick(e.target.value)}
@@ -160,9 +163,9 @@ const PlatformFeedCard: React.FC<{
             disabled={busy}
             onClick={onToggle}
             className="text-xs font-medium text-slate-400 hover:text-slate-700 px-2 py-1 rounded-lg hover:bg-slate-50 flex items-center gap-1.5"
-            title="Unlink the platform feed from this business"
+            title={t('Unlink the platform feed from this business')}
           >
-            <Unlink className="w-3.5 h-3.5" /> Unlink
+            <Unlink className="w-3.5 h-3.5" /> {t('Unlink')}
           </button>
         ) : (
           <button
@@ -170,7 +173,7 @@ const PlatformFeedCard: React.FC<{
             onClick={onToggle}
             className="text-xs font-bold bg-black text-white px-4 py-2 rounded-lg hover:bg-slate-800 flex items-center gap-2"
           >
-            {busy ? <Loader2 className="w-3.5 h-3.5 animate-spin" /> : <Link2 className="w-3.5 h-3.5" />} Link to this business
+            {busy ? <Loader2 className="w-3.5 h-3.5 animate-spin" /> : <Link2 className="w-3.5 h-3.5" />} {t('Link to this business')}
           </button>
         )}
       </header>
@@ -186,27 +189,27 @@ const PlatformFeedCard: React.FC<{
       {feed && (
         <div className="p-5 space-y-5">
           <div className="grid grid-cols-2 lg:grid-cols-4 gap-3">
-            <Tile label="Merchants" value={num(m.total).toLocaleString()} note={`+${num(m.new_7d).toLocaleString()} this week`} />
-            <Tile label="Active this month" value={num(m.active_30d).toLocaleString()} note={`${share(num(m.active_30d), businesses)} of businesses`} />
-            <Tile label="Paid plans" value={num(plans.paid).toLocaleString()} note={`${share(num(plans.paid), businesses)} of businesses`} />
-            <Tile label="Open feedback" value={num(support.feedback_open).toLocaleString()} note={`${plural(num(support.feedback_7d), 'new', 'new')} this week`} />
+            <Tile label={t('Merchants')} value={num(m.total).toLocaleString()} note={t('+{n} this week', { n: num(m.new_7d).toLocaleString() })} />
+            <Tile label={t('Active this month')} value={num(m.active_30d).toLocaleString()} note={t('{share} of businesses', { share: share(num(m.active_30d), businesses) })} />
+            <Tile label={t('Paid plans')} value={num(plans.paid).toLocaleString()} note={t('{share} of businesses', { share: share(num(plans.paid), businesses) })} />
+            <Tile label={t('Open feedback')} value={num(support.feedback_open).toLocaleString()} note={t('{n} new this week', { n: num(support.feedback_7d) })} />
           </div>
 
           <div className="grid grid-cols-1 sm:grid-cols-3 gap-3">
-            <Tile label="Merchant sales, 30 days" value={<Money by={a.gmv_30d} fx={fx} />} note={fx && seen.some((c) => c !== to) ? `Converted from ${seen.join(", ")} at today\u2019s rates` : undefined} />
-            <Tile label="Orders, 30 days" value={num(a.orders_30d).toLocaleString()} note={`${plural(num(a.orders_7d), 'order', 'orders')} this week`} />
+            <Tile label={t('Merchant sales, 30 days')} value={<Money by={a.gmv_30d} fx={fx} />} note={fx && seen.some((c) => c !== to) ? t('Converted from {list} at today\u2019s rates', { list: seen.join(", ") }) : undefined} />
+            <Tile label={t('Orders, 30 days')} value={num(a.orders_30d).toLocaleString()} note={num(a.orders_7d) === 1 ? t('1 order this week') : t('{n} orders this week', { n: num(a.orders_7d) })} />
             {feed.revenue ? (
-              <Tile label="Kontar revenue, 30 days" value={<Money by={feed.revenue.last_30d} fx={fx} />} />
+              <Tile label={t('Kontar revenue, 30 days')} value={<Money by={feed.revenue.last_30d} fx={fx} />} />
             ) : (
-              <Tile label="Kontar revenue, 30 days" value="Not tracked yet" note="Plan payments aren't recorded yet" muted />
+              <Tile label={t('Kontar revenue, 30 days')} value={t('Not tracked yet')} note={t("Plan payments aren't recorded yet")} muted />
             )}
           </div>
 
           {businesses > 0 && (
             <div>
               <div className="flex items-baseline justify-between mb-2">
-                <p className="text-xs font-semibold text-slate-700">Plans</p>
-                <p className="text-[11px] text-slate-400">{plural(businesses, 'business', 'businesses')}</p>
+                <p className="text-xs font-semibold text-slate-700">{t('Plans')}</p>
+                <p className="text-[11px] text-slate-400">{businesses === 1 ? t('1 business') : t('{n} businesses', { n: businesses })}</p>
               </div>
               <div className="flex h-2 rounded-full overflow-hidden bg-slate-100">
                 {['Free', 'Basic', 'Pro', 'Enterprise'].map((k) => num(plans[k]) > 0 && (
@@ -225,24 +228,24 @@ const PlatformFeedCard: React.FC<{
           )}
 
           <div>
-            <p className="text-xs font-semibold text-slate-700 mb-2">Top merchants, last 30 days</p>
+            <p className="text-xs font-semibold text-slate-700 mb-2">{t('Top merchants, last 30 days')}</p>
             {top.length === 0 ? (
-              <p className="text-xs text-slate-400">No sales recorded in the last 30 days.</p>
+              <p className="text-xs text-slate-400">{t('No sales recorded in the last 30 days.')}</p>
             ) : (
               <ol className="divide-y divide-slate-100">
-                {top.map((t: any, i: number) => (
-                  <li key={t.business_id} className="flex items-center gap-3 py-2.5">
+                {top.map((tm: any, i: number) => (
+                  <li key={tm.business_id} className="flex items-center gap-3 py-2.5">
                     <span className="w-6 h-6 rounded-lg bg-slate-100 text-[11px] font-bold text-slate-500 flex items-center justify-center shrink-0">{i + 1}</span>
                     <div className="flex-1 min-w-0">
                       <div className="flex items-baseline justify-between gap-3">
-                        <span className="text-sm font-semibold text-slate-800 truncate">{t.name}</span>
-                        <span className="text-sm font-bold text-slate-900 whitespace-nowrap">{fmt(t.shown, t.shownCurrency)}</span>
+                        <span className="text-sm font-semibold text-slate-800 truncate">{tm.name}</span>
+                        <span className="text-sm font-bold text-slate-900 whitespace-nowrap">{fmt(tm.shown, tm.shownCurrency)}</span>
                       </div>
                       <div className="flex items-center gap-3 mt-1">
                         <div className="flex-1 h-1.5 rounded-full bg-slate-100 overflow-hidden">
-                          <div className="h-full rounded-full bg-[#50C913]" style={{ width: `${Math.max(4, (t.shown / topMax) * 100)}%` }} />
+                          <div className="h-full rounded-full bg-[#388849]" style={{ width: `${Math.max(4, (tm.shown / topMax) * 100)}%` }} />
                         </div>
-                        <span className="text-[11px] text-slate-400 whitespace-nowrap">{plural(num(t.orders_30d), 'order', 'orders')}</span>
+                        <span className="text-[11px] text-slate-400 whitespace-nowrap">{num(tm.orders_30d) === 1 ? t('1 order') : t('{n} orders', { n: num(tm.orders_30d) })}</span>
                       </div>
                     </div>
                   </li>
@@ -277,7 +280,8 @@ export function useConnectKontar() {
 
 // Shown on the dashboard: the Kontar link of the active business, Kontar's own analytics,
 // and, for Kontar's platform owner only, Kontar's platform-wide figures.
-export const KontarPanel: React.FC = () => {
+export const KontarPanel: React.FC<{ businessName?: string }> = ({ businessName }) => {
+  const { t } = useI18n();
   const sessionToken = getSessionToken();
   const status = useQuery(api.kontar.status, sessionToken ? { sessionToken } : 'skip');
   const syncNow = useMutation(api.kontar.syncNow);
@@ -294,7 +298,7 @@ export const KontarPanel: React.FC = () => {
   const run = async (fn: () => Promise<unknown>) => {
     setBusy(true);
     setError('');
-    try { await fn(); } catch (err: any) { setError(err?.message || 'Something went wrong.'); } finally { setBusy(false); }
+    try { await fn(); } catch (err: any) { setError(err?.message || t('Something went wrong.')); } finally { setBusy(false); }
   };
 
   const month: any = (conn?.analytics as any)?.month;
@@ -303,10 +307,10 @@ export const KontarPanel: React.FC = () => {
   return (
     <div className="space-y-4">
       {!conn && fromKontar && status.canConnect && (
-        <div className="bg-white p-5 rounded-2xl border border-[#50C913]/40 shadow-sm flex flex-col sm:flex-row sm:items-center gap-4">
+        <div className="bg-white p-5 rounded-2xl border border-[#388849]/40 shadow-sm flex flex-col sm:flex-row sm:items-center gap-4">
           <div className="flex-1">
-            <h3 className="text-sm font-bold text-slate-900">Bring in your Kontar business</h3>
-            <p className="text-xs text-slate-500 mt-1">Connect your Kontar account and your sales, expenses, products, clients and analytics appear here, kept up to date.</p>
+            <h3 className="text-sm font-bold text-slate-900">{t('Bring in your Kontar business')}</h3>
+            <p className="text-xs text-slate-500 mt-1">{t('Connect your Kontar account and your sales, expenses, products, clients and analytics appear here, kept up to date.')}</p>
             {connectError && <p className="text-xs text-red-600 mt-2">{connectError}</p>}
           </div>
           <button onClick={connect} disabled={connecting} className="text-xs font-bold bg-black text-white px-4 py-2 rounded-lg hover:bg-slate-800 flex items-center gap-2 shrink-0">
@@ -320,13 +324,13 @@ export const KontarPanel: React.FC = () => {
           <div className="flex flex-wrap items-center gap-3 justify-between">
             <div>
               <h3 className="text-sm font-bold text-slate-900">
-                {conn.status === 'active' ? 'Connected to Kontar' : 'Disconnected from Kontar'}
+                {conn.status === 'active' ? t('Connected to Kontar') : t('Disconnected from Kontar')}
                 {conn.plan && <span className="ml-2 text-[10px] font-bold uppercase tracking-wide text-slate-500">{conn.plan}</span>}
               </h3>
               <p className="text-xs text-slate-500 mt-0.5">
                 {conn.status === 'active'
-                  ? `Sales, expenses, products and clients are managed in Kontar. Last synced ${ago(conn.lastSyncedAt)}.`
-                  : 'Your data stays here, but it no longer updates.'}
+                  ? t('Sales, expenses, products and clients are managed in Kontar. Last synced {ago}.', { ago: ago(conn.lastSyncedAt, t) })
+                  : t('Your data stays here, but it no longer updates.')}
                 {conn.lastError && <span className="text-red-600"> {conn.lastError}</span>}
               </p>
             </div>
@@ -337,7 +341,7 @@ export const KontarPanel: React.FC = () => {
                     <RefreshCw className="w-3.5 h-3.5" /> Sync now
                   </button>
                   {status.canConnect && (
-                    <button disabled={busy} onClick={() => { if (window.confirm('Stop syncing this business from Kontar? The data already here stays.')) run(() => disconnect({ sessionToken })); }} className="text-xs font-bold border border-slate-200 px-3 py-1.5 rounded-lg hover:bg-slate-50 flex items-center gap-1.5 text-slate-600">
+                    <button disabled={busy} onClick={() => { if (window.confirm(t('Stop syncing this business from Kontar? The data already here stays.'))) run(() => disconnect({ sessionToken })); }} className="text-xs font-bold border border-slate-200 px-3 py-1.5 rounded-lg hover:bg-slate-50 flex items-center gap-1.5 text-slate-600">
                       <Unlink className="w-3.5 h-3.5" /> Disconnect
                     </button>
                   )}
@@ -351,16 +355,16 @@ export const KontarPanel: React.FC = () => {
           </div>
           {month && (
             <div className="mt-4 pt-4 border-t border-slate-100">
-              <p className="text-[10px] font-bold uppercase tracking-widest text-slate-400 mb-3">Kontar analytics, last 30 days</p>
+              <p className="text-[10px] font-bold uppercase tracking-widest text-slate-400 mb-3">{t('Kontar analytics, last 30 days')}</p>
               <div className="grid grid-cols-2 md:grid-cols-4 gap-4">
-                <Stat label="Revenue" value={fmt(month.totalRevenue, conn.currency)} />
-                <Stat label="Profit" value={fmt(month.profit, conn.currency)} />
-                <Stat label="Gross margin" value={pct(month.grossMarginPct)} />
-                <Stat label="Health score" value={month.coreHealthScore != null ? `${month.coreHealthScore}/100` : '-'} />
-                <Stat label="Clients" value={String(month.totalClients ?? status.clientCount)} />
-                <Stat label="Retention" value={pct(month.retentionRate)} />
-                <Stat label="Growth vs last month" value={pct(month.momGrowthPct)} />
-                <Stat label="Top product" value={month.topRevProduct?.name || '-'} />
+                <Stat label={t('Revenue')} value={fmt(month.totalRevenue, conn.currency)} />
+                <Stat label={t('Profit')} value={fmt(month.profit, conn.currency)} />
+                <Stat label={t('Gross margin')} value={pct(month.grossMarginPct)} />
+                <Stat label={t('Health score')} value={month.coreHealthScore != null ? `${month.coreHealthScore}/100` : '-'} />
+                <Stat label={t('Clients')} value={String(month.totalClients ?? status.clientCount)} />
+                <Stat label={t('Retention')} value={pct(month.retentionRate)} />
+                <Stat label={t('Growth vs last month')} value={pct(month.momGrowthPct)} />
+                <Stat label={t('Top product')} value={month.topRevProduct?.name || '-'} />
               </div>
               {month.aiAllHeadline && <p className="text-xs text-slate-500 mt-3">{month.aiAllHeadline}</p>}
             </div>
@@ -368,7 +372,7 @@ export const KontarPanel: React.FC = () => {
         </div>
       )}
 
-      {status.canLinkPlatformFeed && (
+      {status.canLinkPlatformFeed && (status.platformFeedLinked || (!status.platformFeedElsewhere && /kontar|konta\b/i.test(businessName || ''))) && (
         <PlatformFeedCard
           linked={!!status.platformFeedLinked}
           feed={feed}
@@ -376,7 +380,7 @@ export const KontarPanel: React.FC = () => {
           lastError={status.platformFeed?.lastError}
           busy={busy}
           onToggle={() => {
-            if (status.platformFeedLinked && !window.confirm('Unlink the Kontar platform feed from this business?')) return;
+            if (status.platformFeedLinked && !window.confirm(t('Unlink the Kontar platform from this business?'))) return;
             run(() => linkFeed({ sessionToken, link: !status.platformFeedLinked }));
           }}
         />

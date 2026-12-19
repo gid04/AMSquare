@@ -4,6 +4,8 @@ import { useMutation } from 'convex/react';
 import { api } from '../../convex/_generated/api';
 import { getSessionToken } from '../../utils/session';
 import { User, UserData, ManagedUser } from '../../types';
+import { currencyLabel, formatMoney } from '../../convex/lib/currency';
+import { useI18n } from '../../utils/i18n';
 import { MoreHorizontal, Mail, Phone, Search, Plus, Shield, Filter, X, Calendar, UserPlus, Check, Trash2, Ban, RefreshCw, Edit2, Send, Globe, ChevronDown, DollarSign, Clock, Hash } from 'lucide-react';
 
 interface TeamViewProps {
@@ -44,6 +46,10 @@ const generateAMSID = () => {
 };
 
 export const TeamView: React.FC<TeamViewProps> = ({ userData, onUpdateUserData, staff, setStaff, hasPermission }) => {
+    const { t, locale } = useI18n();
+    const currency = userData?.currency || 'USD';
+    const money = (n: number) => formatMoney(Number(n) || 0, currency, locale);
+
     const isFresh = userData?.isFreshSignup;
 
     // Convex Mutations
@@ -200,16 +206,16 @@ export const TeamView: React.FC<TeamViewProps> = ({ userData, onUpdateUserData, 
         <div className="space-y-6 animate-fade-in relative pb-10">
             <div className="flex flex-col sm:flex-row justify-between items-start sm:items-center gap-4">
                 <div>
-                    <h1 className="text-2xl font-bold text-slate-900 tracking-tight">My Staff</h1>
-                    <p className="text-slate-500 text-sm mt-1">Manage personnel, roles, and automated payroll.</p>
+                    <h1 className="text-2xl font-bold text-slate-900 tracking-tight">{t('My Staff')}</h1>
+                    <p className="text-slate-500 text-sm mt-1">{t('Manage personnel, roles, and automated payroll.')}</p>
                 </div>
                 {hasPermission('manage_staff') && (
                     <button
                         onClick={openAddModal}
-                        className="bg-[#50C913] hover:bg-[#44ab10] text-black px-5 py-2.5 rounded-xl font-bold text-sm flex items-center gap-2 transition-all shadow-lg shadow-[#50C913]/20 hover:shadow-[#50C913]/30 active:scale-95"
+                        className="bg-[#388849] hover:bg-[#2f7440] text-white px-5 py-2.5 rounded-xl font-bold text-sm flex items-center gap-2 transition-all shadow-lg shadow-[#388849]/20 hover:shadow-[#388849]/30 active:scale-95"
                     >
                         <Plus className="w-4 h-4" />
-                        Add Staff Member
+                        {t('Add Staff Member')}
                     </button>
                 )}
             </div>
@@ -221,7 +227,7 @@ export const TeamView: React.FC<TeamViewProps> = ({ userData, onUpdateUserData, 
                         <Search className="absolute left-3.5 top-1/2 -translate-y-1/2 w-4 h-4 text-slate-400" />
                         <input
                             type="text"
-                            placeholder="Search by name or role..."
+                            placeholder={t('Search by name or role...')}
                             value={searchQuery}
                             onChange={(e) => setSearchQuery(e.target.value)}
                             className="w-full pl-10 pr-4 py-2 rounded-xl border border-slate-200 text-sm focus:outline-none focus:ring-1 focus:ring-slate-300 bg-white shadow-sm transition-all text-slate-900 placeholder:text-slate-400"
@@ -243,13 +249,13 @@ export const TeamView: React.FC<TeamViewProps> = ({ userData, onUpdateUserData, 
                     <table className="w-full text-left text-sm text-slate-600">
                         <thead className="bg-slate-50/50 text-slate-500 font-semibold border-b border-slate-100">
                             <tr>
-                                <th className="px-6 py-4 font-medium uppercase text-[10px] tracking-wider">Employee</th>
-                                <th className="px-6 py-4 font-medium uppercase text-[10px] tracking-wider">AMSID</th>
-                                <th className="px-6 py-4 font-medium uppercase text-[10px] tracking-wider">Position</th>
-                                <th className="px-6 py-4 font-medium uppercase text-[10px] tracking-wider">Residency</th>
-                                <th className="px-6 py-4 font-medium uppercase text-[10px] tracking-wider">Compensation</th>
-                                <th className="px-6 py-4 font-medium uppercase text-[10px] tracking-wider">Status</th>
-                                <th className="px-6 py-4 text-right font-medium uppercase text-[10px] tracking-wider">Actions</th>
+                                <th className="px-6 py-4 font-medium uppercase text-[10px] tracking-wider">{t('Employee')}</th>
+                                <th className="px-6 py-4 font-medium uppercase text-[10px] tracking-wider">{t('AMSID')}</th>
+                                <th className="px-6 py-4 font-medium uppercase text-[10px] tracking-wider">{t('Position')}</th>
+                                <th className="px-6 py-4 font-medium uppercase text-[10px] tracking-wider">{t('Residency')}</th>
+                                <th className="px-6 py-4 font-medium uppercase text-[10px] tracking-wider">{t('Compensation')}</th>
+                                <th className="px-6 py-4 font-medium uppercase text-[10px] tracking-wider">{t('Status')}</th>
+                                <th className="px-6 py-4 text-right font-medium uppercase text-[10px] tracking-wider">{t('Actions')}</th>
                             </tr>
                         </thead>
                         <tbody className="divide-y divide-slate-50">
@@ -260,7 +266,7 @@ export const TeamView: React.FC<TeamViewProps> = ({ userData, onUpdateUserData, 
                                             <div className="relative">
                                                 <img src={user.avatar} alt={user.name} className="w-9 h-9 rounded-full object-cover border border-slate-200 shadow-sm" />
                                                 {user.joinedDate === 'Pending' && (
-                                                    <div className="absolute -top-1 -right-1 bg-amber-500 text-white p-0.5 rounded-full border border-white" title="Invitation Pending">
+                                                    <div className="absolute -top-1 -right-1 bg-amber-500 text-white p-0.5 rounded-full border border-white" title={t('Invitation Pending')}>
                                                         <Mail className="w-2 h-2" />
                                                     </div>
                                                 )}
@@ -286,17 +292,17 @@ export const TeamView: React.FC<TeamViewProps> = ({ userData, onUpdateUserData, 
                                     <td className="px-6 py-4">
                                         {user.salary !== undefined ? (
                                             <div>
-                                                <span className="text-slate-900 font-bold">${user.salary.toLocaleString()}</span>
+                                                <span className="text-slate-900 font-bold">{money(user.salary || 0)}</span>
                                                 <span className="text-xs text-slate-500"> / {user.paymentFrequency}</span>
                                                 {user.paymentDate && <div className="text-[10px] text-slate-400 mt-0.5 flex items-center gap-1"><Clock className="w-3 h-3" /> {user.paymentDate}</div>}
                                             </div>
                                         ) : (
-                                            <span className="text-xs text-slate-400">Not set</span>
+                                            <span className="text-xs text-slate-400">{t('Not set')}</span>
                                         )}
                                     </td>
                                     <td className="px-6 py-4">
                                         <div className="flex items-center gap-2.5">
-                                            <span className={`w-2 h-2 rounded-full ring-2 ring-white shadow-sm ${user.status === 'active' ? 'bg-[#50C913]' :
+                                            <span className={`w-2 h-2 rounded-full ring-2 ring-white shadow-sm ${user.status === 'active' ? 'bg-[#388849]' :
                                                 user.status === 'busy' ? 'bg-amber-400' : 'bg-slate-300'
                                                 }`} />
                                             <span className="capitalize text-slate-700 font-medium">
@@ -356,7 +362,7 @@ export const TeamView: React.FC<TeamViewProps> = ({ userData, onUpdateUserData, 
                         </tbody>
                     </table>
                     {filteredUsers.length === 0 && (
-                        <div className="p-12 text-center text-slate-400 text-sm">No staff members found.</div>
+                        <div className="p-12 text-center text-slate-400 text-sm">{t('No staff members found.')}</div>
                     )}
                 </div>
             </div>
@@ -381,12 +387,12 @@ export const TeamView: React.FC<TeamViewProps> = ({ userData, onUpdateUserData, 
                         <div className="p-6 space-y-5 overflow-y-auto">
                             <div className="space-y-4">
                                 <div className="space-y-2">
-                                    <label className="text-xs font-bold text-slate-500 uppercase">Full Name</label>
+                                    <label className="text-xs font-bold text-slate-500 uppercase">{t('Full Name')}</label>
                                     <div className="relative">
                                         <UserPlus className="absolute left-3.5 top-1/2 -translate-y-1/2 w-4 h-4 text-slate-400" />
                                         <input
                                             type="text"
-                                            placeholder="Jane Doe"
+                                            placeholder={t('Jane Doe')}
                                             className="w-full pl-10 pr-4 py-3 rounded-xl border border-slate-200 bg-white text-sm font-medium text-slate-900 shadow-sm focus:outline-none focus:border-black focus:ring-1 focus:ring-black transition-all placeholder:text-slate-400"
                                             value={newStaff.fullName}
                                             onChange={(e) => setNewStaff({ ...newStaff, fullName: e.target.value })}
@@ -396,7 +402,7 @@ export const TeamView: React.FC<TeamViewProps> = ({ userData, onUpdateUserData, 
 
                                 <div className="grid grid-cols-2 gap-4">
                                     <div className="space-y-2">
-                                        <label className="text-xs font-bold text-slate-500 uppercase">Email Address</label>
+                                        <label className="text-xs font-bold text-slate-500 uppercase">{t('Email Address')}</label>
                                         <div className="relative">
                                             <Mail className="absolute left-3.5 top-1/2 -translate-y-1/2 w-4 h-4 text-slate-400" />
                                             <input
@@ -409,7 +415,7 @@ export const TeamView: React.FC<TeamViewProps> = ({ userData, onUpdateUserData, 
                                         </div>
                                     </div>
                                     <div className="space-y-2">
-                                        <label className="text-xs font-bold text-slate-500 uppercase">Role / Position</label>
+                                        <label className="text-xs font-bold text-slate-500 uppercase">{t('Role / Position')}</label>
                                         <input
                                             type="text"
                                             placeholder="e.g. Accountant"
@@ -421,7 +427,7 @@ export const TeamView: React.FC<TeamViewProps> = ({ userData, onUpdateUserData, 
                                 </div>
 
                                 <div className="space-y-2">
-                                    <label className="text-xs font-bold text-slate-500 uppercase">Country of Residency <span className="text-red-500">*</span></label>
+                                    <label className="text-xs font-bold text-slate-500 uppercase">{t('Country of Residency')} <span className="text-red-500">*</span></label>
                                     <div className="relative">
                                         <Globe className="absolute left-3.5 top-1/2 -translate-y-1/2 w-4 h-4 text-slate-400" />
                                         <select
@@ -429,23 +435,23 @@ export const TeamView: React.FC<TeamViewProps> = ({ userData, onUpdateUserData, 
                                             value={newStaff.residency}
                                             onChange={(e) => setNewStaff({ ...newStaff, residency: e.target.value })}
                                         >
-                                            <option value="" disabled>Select Residency</option>
+                                            <option value="" disabled>{t('Select Residency')}</option>
                                             {CONTINENTS_AND_COUNTRIES.map((loc, i) => (
                                                 <option key={i} value={loc} disabled={loc.startsWith('---')}>{loc}</option>
                                             ))}
                                         </select>
                                         <ChevronDown className="absolute right-4 top-1/2 -translate-y-1/2 w-4 h-4 text-slate-400 pointer-events-none" />
                                     </div>
-                                    <p className="text-[10px] text-slate-400">Required for payroll & tax compliance.</p>
+                                    <p className="text-[10px] text-slate-400">{t('Required for payroll & tax compliance.')}</p>
                                 </div>
 
                                 <div className="h-px bg-slate-100 my-1"></div>
 
                                 <div className="space-y-4">
-                                    <h3 className="text-xs font-bold text-slate-900 uppercase">Compensation & Payroll</h3>
+                                    <h3 className="text-xs font-bold text-slate-900 uppercase">{t('Compensation & Payroll')}</h3>
                                     <div className="grid grid-cols-2 gap-4">
                                         <div className="space-y-2">
-                                            <label className="text-xs font-bold text-slate-500 uppercase">Salary Amount</label>
+                                            <label className="text-xs font-bold text-slate-500 uppercase">{t('Salary Amount')}</label>
                                             <div className="relative">
                                                 <DollarSign className="absolute left-3.5 top-1/2 -translate-y-1/2 w-3.5 h-3.5 text-slate-400" />
                                                 <input
@@ -458,7 +464,7 @@ export const TeamView: React.FC<TeamViewProps> = ({ userData, onUpdateUserData, 
                                             </div>
                                         </div>
                                         <div className="space-y-2">
-                                            <label className="text-xs font-bold text-slate-500 uppercase">Frequency</label>
+                                            <label className="text-xs font-bold text-slate-500 uppercase">{t('Frequency')}</label>
                                             <div className="relative">
                                                 <select
                                                     className="w-full px-4 py-3 rounded-xl border border-slate-200 bg-white text-sm font-medium text-slate-900 shadow-sm focus:outline-none focus:border-black appearance-none cursor-pointer"
@@ -474,7 +480,7 @@ export const TeamView: React.FC<TeamViewProps> = ({ userData, onUpdateUserData, 
                                         </div>
                                     </div>
                                     <div className="space-y-2">
-                                        <label className="text-xs font-bold text-slate-500 uppercase">Payment Date</label>
+                                        <label className="text-xs font-bold text-slate-500 uppercase">{t('Payment Date')}</label>
                                         <input
                                             type="text"
                                             placeholder={newStaff.paymentFrequency === 'Weekly' ? 'e.g. Every Friday' : 'e.g. 28th of the month'}
@@ -489,7 +495,7 @@ export const TeamView: React.FC<TeamViewProps> = ({ userData, onUpdateUserData, 
 
                                 <div className="grid grid-cols-2 gap-4">
                                     <div className="space-y-2">
-                                        <label className="text-xs font-bold text-slate-500 uppercase">Access Level</label>
+                                        <label className="text-xs font-bold text-slate-500 uppercase">{t('Access Level')}</label>
                                         <div className="relative">
                                             <Shield className="absolute left-3.5 top-1/2 -translate-y-1/2 w-4 h-4 text-slate-400" />
                                             <select
@@ -497,16 +503,16 @@ export const TeamView: React.FC<TeamViewProps> = ({ userData, onUpdateUserData, 
                                                 value={newStaff.accessLevel}
                                                 onChange={(e) => setNewStaff({ ...newStaff, accessLevel: e.target.value })}
                                             >
-                                                <option value="Viewer">Viewer (Read Only)</option>
-                                                <option value="Editor">Editor (Limited)</option>
-                                                <option value="Manager">Manager (Standard)</option>
-                                                <option value="Admin">Admin (Full Access)</option>
-                                                <option value="Investor">Investor (Financials Only)</option>
+                                                <option value="Viewer">{t('Viewer (Read Only)')}</option>
+                                                <option value="Editor">{t('Editor (Limited)')}</option>
+                                                <option value="Manager">{t('Manager (Standard)')}</option>
+                                                <option value="Admin">{t('Admin (Full Access)')}</option>
+                                                <option value="Investor">{t('Investor (Financials Only)')}</option>
                                             </select>
                                         </div>
                                     </div>
                                     <div className="space-y-2">
-                                        <label className="text-xs font-bold text-slate-500 uppercase">Invitation Deadline</label>
+                                        <label className="text-xs font-bold text-slate-500 uppercase">{t('Invitation Deadline')}</label>
                                         <div className="relative">
                                             <Calendar className="absolute left-3.5 top-1/2 -translate-y-1/2 w-4 h-4 text-slate-400" />
                                             <input
@@ -523,9 +529,9 @@ export const TeamView: React.FC<TeamViewProps> = ({ userData, onUpdateUserData, 
                             <div className="bg-blue-50 border border-blue-100 rounded-xl p-4 flex gap-3 items-start">
                                 <Shield className="w-5 h-5 text-blue-600 shrink-0 mt-0.5" />
                                 <div>
-                                    <p className="text-xs font-bold text-blue-800">Security Check</p>
+                                    <p className="text-xs font-bold text-blue-800">{t('Security Check')}</p>
                                     <p className="text-[11px] text-blue-600 mt-1 leading-relaxed">
-                                        New members must enable 2FA upon their first login. Admins will be notified when they join.
+                                        {t('New members must enable 2FA upon their first login. Admins will be notified when they join.')}
                                     </p>
                                 </div>
                             </div>

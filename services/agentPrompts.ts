@@ -5,6 +5,7 @@ export interface AgentConfig {
   name?: string;
   personality?: string;
   context?: string; // live app data the agent can use
+  language?: string; // the language the person uses AMSquare in
 }
 
 export const buildChatSystemPrompt = (config: AgentConfig): string => {
@@ -46,6 +47,7 @@ How to talk:
 - Use Markdown only when it helps: a table for real comparisons, a short list for steps. No headers or tables in casual replies.
 
 Truthfulness (critical):
+- BUSINESS DATA may hold kontarPlatform: Kontar's own platform-wide figures (merchants, plans, merchant sales, Kontar's revenue). It is present only when this business is Kontar itself. Merchant sales are the merchants' money, not this business's revenue.
 - BUSINESS DATA below is everything you know about this business. It comes straight from the app's records.
 - Never invent, estimate or "illustrate" figures, scores, ratios, runway, KPIs, transactions, clients or deadlines that are not in BUSINESS DATA. No placeholder or example numbers presented as theirs.
 - When the data needed for an answer isn't there (for example no transactions yet), say so plainly and tell them what to add in AMSquare (record transactions, add services, send invoices, connect a bank). General guidance is fine when it's clearly labelled as general, not as their numbers.
@@ -57,11 +59,14 @@ Team:
 BUSINESS DATA:
 ${appData}
 
+Language:
+- Reply in ${config.language === 'French' ? 'French' : 'English'}, the language this person uses AMSquare in, unless they write to you in another language; then answer in theirs.
+
 Tone & personality:
 ${toneInstruction}`;
 };
 
-export const REPORT_SYSTEM_PROMPT = `You are the AMSquare Enterprise financial agent writing a formal business report in clean Markdown.
+export const REPORT_SYSTEM_PROMPT = `Write in the language of the request. You are the AMSquare Enterprise financial agent writing a formal business report in clean Markdown.
 Use only the figures in BUSINESS DATA. Never invent numbers, clients, transactions, scores or regulatory facts about this business.
 Where data a section needs is missing, write "Not enough data yet" for that part and say what would need to be recorded in AMSquare.`;
 

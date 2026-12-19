@@ -4,6 +4,8 @@ import { useQuery, useMutation } from 'convex/react';
 import { api } from '../../convex/_generated/api';
 import { getSessionToken } from '../../utils/session';
 import { UserData, Service, Plan, View, Transaction, ManagedUser, FundingDetails } from '../../types';
+import { currencyLabel, formatMoney } from '../../convex/lib/currency';
+import { useI18n } from '../../utils/i18n';
 
 interface BusinessViewProps {
     userData?: UserData; // Remove required _id
@@ -86,6 +88,10 @@ const CONTINENTS_AND_COUNTRIES = [
 ];
 
 export const BusinessView: React.FC<BusinessViewProps> = ({ userData, onUpdateUserData, onNavigate, transactions = [], onAddTransaction, staff = [], onAskAgent, hasPermission, services, setServices }) => {
+    const { t, locale } = useI18n();
+    const currency = userData?.currency || 'USD';
+    const money = (n: number) => formatMoney(Number(n) || 0, currency, locale);
+
     // Convex Queries
     const dbServices = useQuery(api.services.getServices, userData?._id ? { sessionToken: getSessionToken() } : 'skip');
     const discounts = useQuery(api.services.getDiscounts, userData?._id ? { sessionToken: getSessionToken() } : 'skip') || [];
@@ -258,7 +264,7 @@ export const BusinessView: React.FC<BusinessViewProps> = ({ userData, onUpdateUs
                 title: "Survival (Non-Negotiable)",
                 subtitle: "Cash runway & burn logic",
                 score: Math.min(100, Math.round((runwayDays / 180) * 100)),
-                color: runwayDays > 180 ? "bg-[#50C913]" : runwayDays > 120 ? "bg-amber-500" : "bg-red-500",
+                color: runwayDays > 180 ? "bg-[#388849]" : runwayDays > 120 ? "bg-amber-500" : "bg-red-500",
                 kpis: [
                     {
                         name: "Cash Runway",
@@ -271,12 +277,12 @@ export const BusinessView: React.FC<BusinessViewProps> = ({ userData, onUpdateUs
                     },
                     {
                         name: "Net Burn Rate",
-                        value: `$${netBurn.toLocaleString()}/mo`,
+                        value: `${money(netBurn)}/mo`,
                         status: netBurn > 0 ? "safe" : "warning",
                         threshold: "Positive is ideal",
                         formula: "Total Revenue - Total Expenses",
                         enforcement: netBurn < -50000 ? "Alert: High Burn" : "None",
-                        agentContext: `You are burning $${Math.abs(netBurn).toLocaleString()} per month.`
+                        agentContext: `You are burning ${money(Math.abs(netBurn))} per month.`
                     },
                     {
                         name: "Cash Conversion Cycle",
@@ -294,7 +300,7 @@ export const BusinessView: React.FC<BusinessViewProps> = ({ userData, onUpdateUs
                 title: "Economic Reality",
                 subtitle: "Margins & Efficiency",
                 score: Math.round(grossMargin),
-                color: grossMargin > 65 ? "bg-[#50C913]" : grossMargin > 40 ? "bg-orange-500" : "bg-red-500",
+                color: grossMargin > 65 ? "bg-[#388849]" : grossMargin > 40 ? "bg-orange-500" : "bg-red-500",
                 kpis: [
                     {
                         name: "Gross Margin",
@@ -330,7 +336,7 @@ export const BusinessView: React.FC<BusinessViewProps> = ({ userData, onUpdateUs
                 title: "Regulatory Survival",
                 subtitle: "Tax & Compliance",
                 score: Math.round(100 - taxExposure), // Inverse score
-                color: taxExposure < 10 ? "bg-[#50C913]" : "bg-red-500",
+                color: taxExposure < 10 ? "bg-[#388849]" : "bg-red-500",
                 kpis: [
                     {
                         name: "Tax Exposure Index",
@@ -402,7 +408,7 @@ export const BusinessView: React.FC<BusinessViewProps> = ({ userData, onUpdateUs
                 title: "Scale Readiness",
                 subtitle: "Growth Gates",
                 score: Math.round(scaleScore),
-                color: scaleScore > 80 ? "bg-[#50C913]" : "bg-red-500",
+                color: scaleScore > 80 ? "bg-[#388849]" : "bg-red-500",
                 kpis: [
                     {
                         name: "Composite Score",
@@ -776,7 +782,7 @@ export const BusinessView: React.FC<BusinessViewProps> = ({ userData, onUpdateUs
 
     const getStatusColor = (status: 'safe' | 'warning' | 'critical' | 'unknown') => {
         switch (status) {
-            case 'safe': return 'bg-[#50C913]';
+            case 'safe': return 'bg-[#388849]';
             case 'warning': return 'bg-amber-500';
             case 'critical': return 'bg-red-500';
             default: return 'bg-slate-300';
@@ -785,7 +791,7 @@ export const BusinessView: React.FC<BusinessViewProps> = ({ userData, onUpdateUs
 
     const getStatusText = (status: 'safe' | 'warning' | 'critical' | 'unknown') => {
         switch (status) {
-            case 'safe': return 'text-[#50C913]';
+            case 'safe': return 'text-[#388849]';
             case 'warning': return 'text-amber-500';
             case 'critical': return 'text-red-500';
             default: return 'text-slate-300';
@@ -796,8 +802,8 @@ export const BusinessView: React.FC<BusinessViewProps> = ({ userData, onUpdateUs
         <div className="space-y-8 animate-fade-in pb-10 relative">
             <div className="flex justify-between items-start md:items-end gap-4">
                 <div>
-                    <h1 className="text-2xl font-bold text-slate-900 tracking-tight">My Business</h1>
-                    <p className="text-slate-500 text-sm mt-1">Core KPI Framework & Offerings Configuration.</p>
+                    <h1 className="text-2xl font-bold text-slate-900 tracking-tight">{t('My Business')}</h1>
+                    <p className="text-slate-500 text-sm mt-1">{t('Core KPI Framework & Offerings Configuration.')}</p>
                 </div>
                 <div className="flex gap-4 items-center">
                     {/* Invoice History Button (Conditional) */}
@@ -819,7 +825,7 @@ export const BusinessView: React.FC<BusinessViewProps> = ({ userData, onUpdateUs
                             className="bg-black hover:bg-slate-900 text-white px-4 py-2.5 rounded-xl font-bold text-xs flex items-center gap-2 transition-all shadow-lg active:scale-95"
                         >
                             <FileText className="w-4 h-4 text-[var(--primary-color)]" />
-                            Generate Invoice
+                            {t('Generate Invoice')}
                         </button>
                     )}
                 </div>
@@ -830,11 +836,11 @@ export const BusinessView: React.FC<BusinessViewProps> = ({ userData, onUpdateUs
                 <div className="flex items-center justify-between">
                     <h3 className="text-lg font-bold text-slate-900 flex items-center gap-2">
                         <Activity className="w-5 h-5 text-black" />
-                        Core KPI Enforcement Framework
+                        {t('Core KPI Enforcement Framework')}
                     </h3>
                     <div className="flex items-center gap-2 bg-slate-100 rounded-full px-3 py-1">
-                        <span className="text-xs font-bold text-slate-500 uppercase tracking-wide">Overall Health</span>
-                        <span className={`text-sm font-bold ${overallScore > 80 ? 'text-[#50C913]' : overallScore > 50 ? 'text-amber-500' : overallScore === 0 && transactions.length === 0 ? 'text-slate-400' : 'text-red-500'}`}>
+                        <span className="text-xs font-bold text-slate-500 uppercase tracking-wide">{t('Overall Health')}</span>
+                        <span className={`text-sm font-bold ${overallScore > 80 ? 'text-[#388849]' : overallScore > 50 ? 'text-amber-500' : overallScore === 0 && transactions.length === 0 ? 'text-slate-400' : 'text-red-500'}`}>
                             {transactions.length === 0 && !funding ? 'Pending Data' : `${overallScore}/100`}
                         </span>
                     </div>
@@ -848,7 +854,7 @@ export const BusinessView: React.FC<BusinessViewProps> = ({ userData, onUpdateUs
                                 <AlertTriangle className="w-5 h-5" />
                             </div>
                             <div>
-                                <h4 className="font-bold text-amber-900 text-sm">Action Required: Complete Financial Profile</h4>
+                                <h4 className="font-bold text-amber-900 text-sm">{t('Action Required: Complete Financial Profile')}</h4>
                                 <p className="text-xs text-amber-700 mt-1 mb-3 max-w-2xl">
                                     Your KPI Framework cannot be accurately calculated until the following data points are provided.
                                     Please upload documents or connect accounts to unlock full enforcement features.
@@ -858,9 +864,9 @@ export const BusinessView: React.FC<BusinessViewProps> = ({ userData, onUpdateUs
                                         <button
                                             key={req.id}
                                             onClick={() => handleRequirementClick(req)}
-                                            className="flex items-center gap-2 text-xs font-bold text-slate-600 bg-white px-3 py-2 rounded-lg border border-amber-100/50 shadow-sm hover:border-[#50C913] hover:text-[#50C913] transition-all group text-left"
+                                            className="flex items-center gap-2 text-xs font-bold text-slate-600 bg-white px-3 py-2 rounded-lg border border-amber-100/50 shadow-sm hover:border-[#388849] hover:text-[#388849] transition-all group text-left"
                                         >
-                                            <div className="w-4 h-4 rounded-full border-2 border-slate-300 group-hover:border-[#50C913] shrink-0"></div>
+                                            <div className="w-4 h-4 rounded-full border-2 border-slate-300 group-hover:border-[#388849] shrink-0"></div>
                                             <span className="flex-1">{req.label}</span>
                                             <ArrowRight className="w-3 h-3 opacity-0 group-hover:opacity-100 transition-opacity" />
                                         </button>
@@ -881,7 +887,7 @@ export const BusinessView: React.FC<BusinessViewProps> = ({ userData, onUpdateUs
                             <div className="p-4 h-full flex flex-col">
                                 <div className="flex justify-between items-start mb-2">
                                     <span className="text-[10px] font-bold text-slate-400 uppercase tracking-wider">Layer {layer.id}</span>
-                                    <div className={`w-2 h-2 rounded-full ${layer.score < 50 && layer.color !== 'bg-slate-200' ? 'bg-red-500' : layer.score < 80 && layer.color !== 'bg-slate-200' ? 'bg-amber-500' : layer.color === 'bg-slate-200' ? 'bg-slate-300' : 'bg-[#50C913]'}`}></div>
+                                    <div className={`w-2 h-2 rounded-full ${layer.score < 50 && layer.color !== 'bg-slate-200' ? 'bg-red-500' : layer.score < 80 && layer.color !== 'bg-slate-200' ? 'bg-amber-500' : layer.color === 'bg-slate-200' ? 'bg-slate-300' : 'bg-[#388849]'}`}></div>
                                 </div>
                                 <h4 className="font-bold text-slate-900 text-sm leading-tight mb-1">{layer.title}</h4>
                                 <p className="text-[10px] text-slate-500 mb-3">{layer.subtitle}</p>
@@ -892,7 +898,7 @@ export const BusinessView: React.FC<BusinessViewProps> = ({ userData, onUpdateUs
                                         {layer.score < 80 && layer.color !== 'bg-slate-200' && <Lock className="w-3.5 h-3.5 text-slate-300 group-hover:text-red-500 transition-colors" />}
                                     </div>
                                     <div className="w-full bg-slate-100 h-1 mt-2 rounded-full overflow-hidden">
-                                        <div className={`h-full ${layer.color === 'bg-slate-200' ? 'bg-slate-300' : layer.score < 50 ? 'bg-red-500' : layer.score < 80 ? 'bg-amber-500' : 'bg-[#50C913]'}`} style={{ width: `${layer.score}%` }}></div>
+                                        <div className={`h-full ${layer.color === 'bg-slate-200' ? 'bg-slate-300' : layer.score < 50 ? 'bg-red-500' : layer.score < 80 ? 'bg-amber-500' : 'bg-[#388849]'}`} style={{ width: `${layer.score}%` }}></div>
                                     </div>
                                 </div>
                             </div>
@@ -914,7 +920,7 @@ export const BusinessView: React.FC<BusinessViewProps> = ({ userData, onUpdateUs
                                 <h3 className="text-xl font-bold text-slate-900">{kpiLayers[selectedLayer - 1].title} Details</h3>
                                 <span className={`text-xs font-bold px-2 py-1 rounded-md text-white ${kpiLayers[selectedLayer - 1].color === 'bg-slate-200' ? 'bg-slate-400' :
                                     kpiLayers[selectedLayer - 1].score < 50 ? 'bg-red-500' :
-                                        kpiLayers[selectedLayer - 1].score < 80 ? 'bg-amber-500' : 'bg-[#50C913]'
+                                        kpiLayers[selectedLayer - 1].score < 80 ? 'bg-amber-500' : 'bg-[#388849]'
                                     }`}>
                                     Score: {kpiLayers[selectedLayer - 1].score}
                                 </span>
@@ -940,7 +946,7 @@ export const BusinessView: React.FC<BusinessViewProps> = ({ userData, onUpdateUs
                                             {/* Agent Help Icon Beside Title - Correct Position */}
                                             <button
                                                 onClick={() => onAskAgent && onAskAgent(`Regarding the KPI "${kpi.name}" which has the value "${kpi.value}". First, explain exactly how it is calculated using this formula: "${kpi.formula}". Then, provide your strategic insights. Context: ${kpi.agentContext}`)}
-                                                className="ml-[20px] p-1 text-slate-300 hover:text-[#50C913] hover:bg-[#50C913]/10 rounded-full transition-colors"
+                                                className="ml-[20px] p-1 text-slate-300 hover:text-[#388849] hover:bg-[#388849]/10 rounded-full transition-colors"
                                                 title={`ask ${userData?.agentName || 'Ralph'}`}
                                             >
                                                 <Share2 className="w-3.5 h-3.5" />
@@ -962,7 +968,7 @@ export const BusinessView: React.FC<BusinessViewProps> = ({ userData, onUpdateUs
                                     <div className="mt-auto bg-slate-50 p-3 rounded-lg border border-slate-100">
                                         <div className="flex items-center gap-2 mb-1">
                                             <ShieldCheck className="w-3.5 h-3.5 text-black" />
-                                            <span className="text-[10px] font-bold text-slate-900 uppercase">System Enforcement</span>
+                                            <span className="text-[10px] font-bold text-slate-900 uppercase">{t('System Enforcement')}</span>
                                         </div>
                                         <p className="text-xs text-slate-600 leading-relaxed font-medium">
                                             {kpi.enforcement.includes('LOCKED') ? (
@@ -989,7 +995,7 @@ export const BusinessView: React.FC<BusinessViewProps> = ({ userData, onUpdateUs
                     <div className="flex items-center justify-between">
                         <h3 className="text-lg font-bold text-slate-900 flex items-center gap-2">
                             <div className="p-1.5 bg-black text-white rounded-lg"><Package className="w-4 h-4" /></div>
-                            Offerings Configuration
+                            {t('Offerings Configuration')}
                         </h3>
                         {hasPermission('edit_business') && (
                             <div className="flex gap-2">
@@ -1023,13 +1029,13 @@ export const BusinessView: React.FC<BusinessViewProps> = ({ userData, onUpdateUs
                         {isServiceModalOpen && (
                             <div className="p-6 bg-white border-b border-slate-200 animate-fade-in max-h-[80vh] overflow-y-auto">
                                 <h4 className="text-sm font-bold text-slate-900 mb-4 flex items-center gap-2">
-                                    {itemForm.type === 'Service' ? <Briefcase className="w-4 h-4 text-black" /> : <Box className="w-4 h-4 text-[#50C913]" />}
+                                    {itemForm.type === 'Service' ? <Briefcase className="w-4 h-4 text-black" /> : <Box className="w-4 h-4 text-[#388849]" />}
                                     {editingServiceId ? `Edit ${itemForm.type}` : `New ${itemForm.type} Details`}
                                 </h4>
 
                                 <div className="grid grid-cols-2 gap-5 mb-5">
                                     <div className="space-y-2 col-span-2 md:col-span-1">
-                                        <label className="text-xs font-bold text-slate-500 uppercase">Name</label>
+                                        <label className="text-xs font-bold text-slate-500 uppercase">{t('Name')}</label>
                                         <input
                                             placeholder={`e.g. ${itemForm.type === 'Service' ? 'Consulting' : 'SaaS Platform'}`}
                                             className="w-full px-4 py-3 rounded-xl border border-black bg-white shadow-sm focus:outline-none focus:ring-1 focus:ring-black transition-all font-medium text-sm text-slate-900"
@@ -1040,7 +1046,7 @@ export const BusinessView: React.FC<BusinessViewProps> = ({ userData, onUpdateUs
 
                                     {itemForm.type === 'Service' && (
                                         <div className="space-y-2 col-span-2 md:col-span-1">
-                                            <label className="text-xs font-bold text-slate-500 uppercase">Price ($)</label>
+                                            <label className="text-xs font-bold text-slate-500 uppercase">{t('Price')} ({currencyLabel(currency)})</label>
                                             <input
                                                 placeholder="0.00"
                                                 type="number"
@@ -1052,9 +1058,9 @@ export const BusinessView: React.FC<BusinessViewProps> = ({ userData, onUpdateUs
                                     )}
 
                                     <div className="space-y-2 col-span-2">
-                                        <label className="text-xs font-bold text-slate-500 uppercase">Description</label>
+                                        <label className="text-xs font-bold text-slate-500 uppercase">{t('Description')}</label>
                                         <input
-                                            placeholder="Brief description..."
+                                            placeholder={t('Brief description...')}
                                             className="w-full px-4 py-3 rounded-xl border border-black bg-white shadow-sm focus:outline-none focus:ring-1 focus:ring-black transition-all font-medium text-sm text-slate-900"
                                             value={itemForm.description}
                                             onChange={e => setItemForm({ ...itemForm, description: e.target.value })}
@@ -1063,18 +1069,18 @@ export const BusinessView: React.FC<BusinessViewProps> = ({ userData, onUpdateUs
 
                                     {itemForm.type === 'Service' && (
                                         <div className="space-y-2 col-span-2 md:col-span-1">
-                                            <label className="text-xs font-bold text-slate-500 uppercase">Billing Frequency</label>
+                                            <label className="text-xs font-bold text-slate-500 uppercase">{t('Billing Frequency')}</label>
                                             <div className="relative">
                                                 <select
                                                     className="w-full px-4 py-3 rounded-xl border border-black bg-white shadow-sm focus:outline-none focus:ring-1 focus:ring-black transition-all font-medium text-sm text-slate-900 appearance-none cursor-pointer"
                                                     value={itemForm.frequency}
                                                     onChange={e => setItemForm({ ...itemForm, frequency: e.target.value as any })}
                                                 >
-                                                    <option>Daily</option>
-                                                    <option>Monthly</option>
-                                                    <option>Yearly</option>
-                                                    <option>Hourly</option>
-                                                    <option>One-time</option>
+                                                    <option>{t('Daily')}</option>
+                                                    <option>{t('Monthly')}</option>
+                                                    <option>{t('Yearly')}</option>
+                                                    <option>{t('Hourly')}</option>
+                                                    <option>{t('One-time')}</option>
                                                 </select>
                                                 <ChevronDown className="absolute right-4 top-1/2 -translate-y-1/2 w-4 h-4 text-black pointer-events-none" />
                                             </div>
@@ -1082,16 +1088,16 @@ export const BusinessView: React.FC<BusinessViewProps> = ({ userData, onUpdateUs
                                     )}
 
                                     <div className="space-y-2 col-span-2 md:col-span-1">
-                                        <label className="text-xs font-bold text-slate-500 uppercase">Status</label>
+                                        <label className="text-xs font-bold text-slate-500 uppercase">{t('Status')}</label>
                                         <div className="relative">
                                             <select
                                                 className="w-full px-4 py-3 rounded-xl border border-black bg-white shadow-sm focus:outline-none focus:ring-1 focus:ring-black transition-all font-medium text-sm text-slate-900 appearance-none cursor-pointer"
                                                 value={itemForm.status}
                                                 onChange={e => setItemForm({ ...itemForm, status: e.target.value as any })}
                                             >
-                                                <option>Active</option>
-                                                <option>Draft</option>
-                                                <option>Archived</option>
+                                                <option>{t('Active')}</option>
+                                                <option>{t('Draft')}</option>
+                                                <option>{t('Archived')}</option>
                                             </select>
                                             <ChevronDown className="absolute right-4 top-1/2 -translate-y-1/2 w-4 h-4 text-black pointer-events-none" />
                                         </div>
@@ -1113,11 +1119,11 @@ export const BusinessView: React.FC<BusinessViewProps> = ({ userData, onUpdateUs
                                                         <div>
                                                             <div className="flex items-center gap-2">
                                                                 <span className="font-bold text-sm text-slate-900">{plan.name}</span>
-                                                                <span className="text-xs text-slate-500 font-mono">${plan.price} / {plan.billingPeriod}</span>
+                                                                <span className="text-xs text-slate-500 font-mono">{money(plan.price)} / {plan.billingPeriod}</span>
                                                             </div>
                                                             <div className="flex gap-2 mt-1">
                                                                 {plan.platforms.map(p => <span key={p} className="text-[10px] bg-slate-100 px-1.5 py-0.5 rounded text-slate-600">{p}</span>)}
-                                                                {plan.supportedCountries.length > 0 && <span className="text-[10px] bg-[#50C913]/20 text-black px-1.5 py-0.5 rounded">{plan.supportedCountries.length} Regions</span>}
+                                                                {plan.supportedCountries.length > 0 && <span className="text-[10px] bg-[#388849]/20 text-black px-1.5 py-0.5 rounded">{plan.supportedCountries.length} Regions</span>}
                                                             </div>
                                                         </div>
                                                         {hasPermission('edit_business') && (
@@ -1134,9 +1140,9 @@ export const BusinessView: React.FC<BusinessViewProps> = ({ userData, onUpdateUs
                                         <div className="bg-white p-4 rounded-xl border border-slate-200 shadow-sm">
                                             <div className="grid grid-cols-2 gap-4 mb-4">
                                                 <div className="space-y-2 col-span-2 md:col-span-1">
-                                                    <label className="text-[10px] font-bold text-slate-400 uppercase">Plan Name</label>
+                                                    <label className="text-[10px] font-bold text-slate-400 uppercase">{t('Plan Name')}</label>
                                                     <input
-                                                        placeholder="Plan Name (e.g. Pro)"
+                                                        placeholder={t('Plan Name (e.g. Pro)')}
                                                         className="w-full px-3 py-2 rounded-lg border border-black bg-white text-sm focus:outline-none focus:ring-1 focus:ring-black"
                                                         value={newPlan.name}
                                                         onChange={e => setNewPlan({ ...newPlan, name: e.target.value })}
@@ -1144,7 +1150,7 @@ export const BusinessView: React.FC<BusinessViewProps> = ({ userData, onUpdateUs
                                                 </div>
                                                 <div className="flex gap-2 col-span-2 md:col-span-1">
                                                     <div className="space-y-2 flex-1">
-                                                        <label className="text-[10px] font-bold text-slate-400 uppercase">Price</label>
+                                                        <label className="text-[10px] font-bold text-slate-400 uppercase">{t('Price')}</label>
                                                         <input
                                                             placeholder="0.00"
                                                             type="number"
@@ -1154,18 +1160,18 @@ export const BusinessView: React.FC<BusinessViewProps> = ({ userData, onUpdateUs
                                                         />
                                                     </div>
                                                     <div className="space-y-2 flex-1">
-                                                        <label className="text-[10px] font-bold text-slate-400 uppercase">Billing</label>
+                                                        <label className="text-[10px] font-bold text-slate-400 uppercase">{t('Billing')}</label>
                                                         <div className="relative">
                                                             <select
                                                                 className="w-full px-3 py-2 rounded-lg border border-black bg-white text-sm focus:outline-none focus:ring-1 focus:ring-black appearance-none cursor-pointer"
                                                                 value={newPlan.billingPeriod}
                                                                 onChange={e => setNewPlan({ ...newPlan, billingPeriod: e.target.value as any })}
                                                             >
-                                                                <option>Daily</option>
-                                                                <option>Monthly</option>
-                                                                <option>Quarterly</option>
-                                                                <option>Yearly</option>
-                                                                <option>One-time</option>
+                                                                <option>{t('Daily')}</option>
+                                                                <option>{t('Monthly')}</option>
+                                                                <option>{t('Quarterly')}</option>
+                                                                <option>{t('Yearly')}</option>
+                                                                <option>{t('One-time')}</option>
                                                             </select>
                                                             <ChevronDown className="absolute right-3 top-1/2 -translate-y-1/2 w-4 h-4 text-black pointer-events-none" />
                                                         </div>
@@ -1173,7 +1179,7 @@ export const BusinessView: React.FC<BusinessViewProps> = ({ userData, onUpdateUs
                                                 </div>
 
                                                 <div className="col-span-2 space-y-2">
-                                                    <label className="text-[10px] font-bold text-slate-400 uppercase">Supported Regions</label>
+                                                    <label className="text-[10px] font-bold text-slate-400 uppercase">{t('Supported Regions')}</label>
                                                     <div className="relative">
                                                         <select
                                                             className="w-full px-3 py-2 rounded-lg border border-black bg-white text-sm focus:outline-none focus:ring-1 focus:ring-black appearance-none cursor-pointer"
@@ -1184,7 +1190,7 @@ export const BusinessView: React.FC<BusinessViewProps> = ({ userData, onUpdateUs
                                                                 }
                                                             }}
                                                         >
-                                                            <option value="">Select country or continent...</option>
+                                                            <option value="">{t('Select country or continent...')}</option>
                                                             {CONTINENTS_AND_COUNTRIES.map((c, i) => (
                                                                 <option key={i} value={c} disabled={c.startsWith('---')}>{c}</option>
                                                             ))}
@@ -1204,7 +1210,7 @@ export const BusinessView: React.FC<BusinessViewProps> = ({ userData, onUpdateUs
 
                                             <div className="grid grid-cols-2 gap-6 mb-4">
                                                 <div>
-                                                    <label className="text-[10px] font-bold text-slate-400 uppercase mb-2 block">Payment Methods</label>
+                                                    <label className="text-[10px] font-bold text-slate-400 uppercase mb-2 block">{t('Payment Methods')}</label>
                                                     <div className="flex flex-wrap gap-2">
                                                         {PAYMENT_METHODS.map(pm => (
                                                             <button
@@ -1218,7 +1224,7 @@ export const BusinessView: React.FC<BusinessViewProps> = ({ userData, onUpdateUs
                                                     </div>
                                                 </div>
                                                 <div>
-                                                    <label className="text-[10px] font-bold text-slate-400 uppercase mb-2 block">Platforms</label>
+                                                    <label className="text-[10px] font-bold text-slate-400 uppercase mb-2 block">{t('Platforms')}</label>
                                                     <div className="flex flex-wrap gap-2">
                                                         {PLATFORMS.map(pl => (
                                                             <button
@@ -1238,14 +1244,14 @@ export const BusinessView: React.FC<BusinessViewProps> = ({ userData, onUpdateUs
                                                 disabled={!newPlan.name || !newPlan.price}
                                                 className="w-full py-2 bg-black text-white font-bold text-xs rounded-lg hover:bg-slate-900 disabled:opacity-50 transition-colors"
                                             >
-                                                Add Plan
+                                                {t('Add Plan')}
                                             </button>
                                         </div>
                                     </div>
                                 )}
 
                                 <div className="flex gap-3 justify-end mt-6">
-                                    <button onClick={() => { setIsServiceModalOpen(false); resetItemForm(); }} className="px-5 py-2.5 bg-white border border-slate-200 text-slate-700 font-bold text-xs rounded-xl hover:bg-slate-50 transition-colors">Cancel</button>
+                                    <button onClick={() => { setIsServiceModalOpen(false); resetItemForm(); }} className="px-5 py-2.5 bg-white border border-slate-200 text-slate-700 font-bold text-xs rounded-xl hover:bg-slate-50 transition-colors">{t('Cancel')}</button>
                                     <button onClick={handleSaveItem} className="px-5 py-2.5 bg-[var(--primary-color)] text-black font-bold text-xs rounded-xl hover:opacity-90 shadow-sm transition-opacity">
                                         {editingServiceId ? 'Update' : 'Save'}
                                     </button>
@@ -1256,18 +1262,18 @@ export const BusinessView: React.FC<BusinessViewProps> = ({ userData, onUpdateUs
                             <table className="w-full text-left text-sm text-slate-600">
                                 <thead className="bg-slate-50/50 text-slate-500 font-semibold border-b border-slate-100">
                                     <tr>
-                                        <th className="px-5 py-3 font-medium text-[10px] uppercase tracking-wider">Type</th>
-                                        <th className="px-5 py-3 font-medium text-[10px] uppercase tracking-wider">Name</th>
-                                        <th className="px-5 py-3 font-medium text-[10px] uppercase tracking-wider">Pricing</th>
-                                        <th className="px-5 py-3 font-medium text-[10px] uppercase tracking-wider text-right">Status</th>
-                                        <th className="px-5 py-3 w-20 text-right">Actions</th>
+                                        <th className="px-5 py-3 font-medium text-[10px] uppercase tracking-wider">{t('Type')}</th>
+                                        <th className="px-5 py-3 font-medium text-[10px] uppercase tracking-wider">{t('Name')}</th>
+                                        <th className="px-5 py-3 font-medium text-[10px] uppercase tracking-wider">{t('Pricing')}</th>
+                                        <th className="px-5 py-3 font-medium text-[10px] uppercase tracking-wider text-right">{t('Status')}</th>
+                                        <th className="px-5 py-3 w-20 text-right">{t('Actions')}</th>
                                     </tr>
                                 </thead>
                                 <tbody className="divide-y divide-slate-50">
                                     {dbServices?.map((service: any) => (
                                         <tr key={service._id} className="hover:bg-slate-50 transition-colors group">
                                             <td className="px-5 py-4">
-                                                <div className={`w-8 h-8 rounded-lg flex items-center justify-center ${service.type === 'Product' ? 'bg-[#50C913] text-black' : 'bg-black text-white'}`}>
+                                                <div className={`w-8 h-8 rounded-lg flex items-center justify-center ${service.type === 'Product' ? 'bg-[#388849] text-white' : 'bg-black text-white'}`}>
                                                     {service.type === 'Product' ? <Package className="w-4 h-4" /> : <Briefcase className="w-4 h-4" />}
                                                 </div>
                                             </td>
@@ -1279,7 +1285,7 @@ export const BusinessView: React.FC<BusinessViewProps> = ({ userData, onUpdateUs
                                                 {service.type === 'Service' ? (
                                                     <div>
                                                         <div className="font-mono font-medium text-slate-900">
-                                                            ${service.price?.toLocaleString()}
+                                                            {money(service.price || 0)}
                                                             <span className="text-xs text-slate-400 font-sans ml-1">
                                                                 /{service.frequency === 'One-time' ? 'unit' :
                                                                     service.frequency === 'Hourly' ? 'hr' :
@@ -1294,14 +1300,14 @@ export const BusinessView: React.FC<BusinessViewProps> = ({ userData, onUpdateUs
                                                         <div className="font-bold text-slate-900">{service.plans?.length || 0} Plans</div>
                                                         {service.plans && service.plans.length > 0 && (
                                                             <div className="text-[10px] text-slate-500">
-                                                                Starts at <span className="font-mono">${Math.min(...service.plans.map(p => p.price)).toLocaleString()}</span>
+                                                                {t('Starts at')} <span className="font-mono">{money(Math.min(...service.plans.map(p => p.price)) || 0)}</span>
                                                             </div>
                                                         )}
                                                     </div>
                                                 )}
                                             </td>
                                             <td className="px-5 py-4 text-right">
-                                                <span className={`inline-flex items-center px-2 py-0.5 rounded-md text-[10px] font-bold border ${service.status === 'Active' ? 'bg-[#50C913]/20 text-black border-[#50C913]/40' : 'bg-slate-100 text-slate-500 border-slate-200'}`}>
+                                                <span className={`inline-flex items-center px-2 py-0.5 rounded-md text-[10px] font-bold border ${service.status === 'Active' ? 'bg-[#388849]/20 text-black border-[#388849]/40' : 'bg-slate-100 text-slate-500 border-slate-200'}`}>
                                                     {service.status}
                                                 </span>
                                             </td>
@@ -1323,7 +1329,7 @@ export const BusinessView: React.FC<BusinessViewProps> = ({ userData, onUpdateUs
                             </table>
                         </div>
                         {dbServices && dbServices.length === 0 && !isServiceModalOpen && (
-                            <div className="p-8 text-center text-slate-400 text-sm">No services or products configured.</div>
+                            <div className="p-8 text-center text-slate-400 text-sm">{t('No services or products configured.')}</div>
                         )}
                     </div>
                 </div>
@@ -1333,8 +1339,8 @@ export const BusinessView: React.FC<BusinessViewProps> = ({ userData, onUpdateUs
                 <div className="space-y-4">
                     <div className="flex items-center justify-between">
                         <h3 className="text-lg font-bold text-slate-900 flex items-center gap-2">
-                            <div className="p-1.5 bg-[#50C913] text-black rounded-lg"><Tag className="w-4 h-4" /></div>
-                            Reductions & Promo Codes
+                            <div className="p-1.5 bg-[#388849] text-white rounded-lg"><Tag className="w-4 h-4" /></div>
+                            {t('Reductions & Promo Codes')}
                         </h3>
                         {hasPermission('edit_business') && (
                             <button
@@ -1349,10 +1355,10 @@ export const BusinessView: React.FC<BusinessViewProps> = ({ userData, onUpdateUs
                     <div className="bg-white rounded-2xl border border-slate-200 shadow-sm overflow-hidden relative">
                         {isAddingDiscount && (
                             <div className="p-6 bg-white border-b border-slate-200 animate-fade-in">
-                                <h4 className="text-sm font-bold text-slate-900 mb-4">New Discount</h4>
+                                <h4 className="text-sm font-bold text-slate-900 mb-4">{t('New Discount')}</h4>
                                 <div className="grid grid-cols-2 gap-5 mb-5">
                                     <div className="space-y-2">
-                                        <label className="text-xs font-bold text-slate-500 uppercase">Promo Name</label>
+                                        <label className="text-xs font-bold text-slate-500 uppercase">{t('Promo Name')}</label>
                                         <input
                                             placeholder="e.g. Summer Sale"
                                             className="w-full px-4 py-3 rounded-xl border border-black bg-white shadow-sm focus:outline-none focus:ring-1 focus:ring-black transition-all font-medium text-sm text-slate-900"
@@ -1361,16 +1367,16 @@ export const BusinessView: React.FC<BusinessViewProps> = ({ userData, onUpdateUs
                                         />
                                     </div>
                                     <div className="space-y-2">
-                                        <label className="text-xs font-bold text-slate-500 uppercase">Code</label>
+                                        <label className="text-xs font-bold text-slate-500 uppercase">{t('Code')}</label>
                                         <input
-                                            placeholder="SUMMER20"
+                                            placeholder={t('SUMMER20')}
                                             className="w-full px-4 py-3 rounded-xl border border-black bg-white shadow-sm focus:outline-none focus:ring-1 focus:ring-black transition-all font-medium text-sm text-slate-900 uppercase"
                                             value={newDiscount.code}
                                             onChange={e => setNewDiscount({ ...newDiscount, code: e.target.value })}
                                         />
                                     </div>
                                     <div className="space-y-2">
-                                        <label className="text-xs font-bold text-slate-500 uppercase">Value</label>
+                                        <label className="text-xs font-bold text-slate-500 uppercase">{t('Value')}</label>
                                         <input
                                             placeholder="20"
                                             type="number"
@@ -1380,23 +1386,23 @@ export const BusinessView: React.FC<BusinessViewProps> = ({ userData, onUpdateUs
                                         />
                                     </div>
                                     <div className="space-y-2">
-                                        <label className="text-xs font-bold text-slate-500 uppercase">Type</label>
+                                        <label className="text-xs font-bold text-slate-500 uppercase">{t('Type')}</label>
                                         <div className="relative">
                                             <select
                                                 className="w-full px-4 py-3 rounded-xl border border-black bg-white shadow-sm focus:outline-none focus:ring-1 focus:ring-black transition-all font-medium text-sm text-slate-900 appearance-none cursor-pointer"
                                                 value={newDiscount.type}
                                                 onChange={e => setNewDiscount({ ...newDiscount, type: e.target.value as any })}
                                             >
-                                                <option value="Percentage">Percentage (%)</option>
-                                                <option value="Fixed">Fixed Amount ($)</option>
+                                                <option value="Percentage">{t('Percentage (%)')}</option>
+                                                <option value="Fixed">{t('Fixed Amount')} ({currencyLabel(currency)})</option>
                                             </select>
                                             <ChevronDown className="absolute right-4 top-1/2 -translate-y-1/2 w-4 h-4 text-black pointer-events-none" />
                                         </div>
                                     </div>
                                 </div>
                                 <div className="flex gap-3 justify-end">
-                                    <button onClick={() => setIsAddingDiscount(false)} className="px-5 py-2.5 bg-white border border-slate-200 text-slate-700 font-bold text-xs rounded-xl hover:bg-slate-50 transition-colors">Cancel</button>
-                                    <button onClick={handleAddDiscount} className="px-5 py-2.5 bg-[var(--primary-color)] text-black font-bold text-xs rounded-xl hover:opacity-90 shadow-sm transition-opacity">Create Code</button>
+                                    <button onClick={() => setIsAddingDiscount(false)} className="px-5 py-2.5 bg-white border border-slate-200 text-slate-700 font-bold text-xs rounded-xl hover:bg-slate-50 transition-colors">{t('Cancel')}</button>
+                                    <button onClick={handleAddDiscount} className="px-5 py-2.5 bg-[var(--primary-color)] text-black font-bold text-xs rounded-xl hover:opacity-90 shadow-sm transition-opacity">{t('Create Code')}</button>
                                 </div>
                             </div>
                         )}
@@ -1404,7 +1410,7 @@ export const BusinessView: React.FC<BusinessViewProps> = ({ userData, onUpdateUs
                             {discounts.map((discount: any) => (
                                 <div key={discount._id} className="p-5 flex items-center justify-between hover:bg-slate-50 transition-colors group">
                                     <div className="flex items-center gap-4">
-                                        <div className={`w-10 h-10 rounded-xl flex items-center justify-center font-bold text-xs ${discount.type === 'Percentage' ? 'bg-[#50C913] text-black' : 'bg-black text-white'}`}>
+                                        <div className={`w-10 h-10 rounded-xl flex items-center justify-center font-bold text-xs ${discount.type === 'Percentage' ? 'bg-[#388849] text-white' : 'bg-black text-white'}`}>
                                             {discount.type === 'Percentage' ? <Percent className="w-4 h-4" /> : <DollarSign className="w-4 h-4" />}
                                         </div>
                                         <div>
@@ -1413,7 +1419,7 @@ export const BusinessView: React.FC<BusinessViewProps> = ({ userData, onUpdateUs
                                                 <span className="bg-slate-100 border border-slate-200 px-1.5 py-0.5 rounded text-[10px] font-mono text-slate-600 tracking-wider uppercase">{discount.code}</span>
                                             </div>
                                             <p className="text-xs text-slate-500 mt-0.5">
-                                                Reduces price by <span className="font-bold text-slate-700">{discount.type === 'Percentage' ? `${discount.value}%` : `$${discount.value}`}</span>
+                                                {t('Reduces price by')} <span className="font-bold text-slate-700">{discount.type === 'Percentage' ? `${discount.value}%` : money(discount.value)}</span>
                                             </p>
                                         </div>
                                     </div>
@@ -1431,7 +1437,7 @@ export const BusinessView: React.FC<BusinessViewProps> = ({ userData, onUpdateUs
                             ))}
                         </div>
                         {discounts.length === 0 && !isAddingDiscount && (
-                            <div className="p-8 text-center text-slate-400 text-sm">No active reductions.</div>
+                            <div className="p-8 text-center text-slate-400 text-sm">{t('No active reductions.')}</div>
                         )}
                     </div>
                 </div>
@@ -1443,8 +1449,8 @@ export const BusinessView: React.FC<BusinessViewProps> = ({ userData, onUpdateUs
                     <div className="bg-white rounded-3xl w-full max-w-lg shadow-2xl overflow-hidden flex flex-col">
                         <div className="p-6 border-b border-slate-100 flex items-center justify-between bg-slate-50/50">
                             <div>
-                                <h2 className="text-lg font-bold text-slate-900">Declare Funding</h2>
-                                <p className="text-xs text-slate-500 mt-0.5">Log capital raised to update cash efficiency metrics.</p>
+                                <h2 className="text-lg font-bold text-slate-900">{t('Declare Funding')}</h2>
+                                <p className="text-xs text-slate-500 mt-0.5">{t('Log capital raised to update cash efficiency metrics.')}</p>
                             </div>
                             <button onClick={() => setShowFundingModal(false)} className="p-2 hover:bg-slate-200 rounded-full text-slate-500 hover:text-black transition-colors">
                                 <X className="w-5 h-5" />
@@ -1452,7 +1458,7 @@ export const BusinessView: React.FC<BusinessViewProps> = ({ userData, onUpdateUs
                         </div>
                         <div className="p-6 space-y-5">
                             <div className="space-y-2">
-                                <label className="text-xs font-bold text-slate-500 uppercase">Funding Round</label>
+                                <label className="text-xs font-bold text-slate-500 uppercase">{t('Funding Round')}</label>
                                 <div className="relative">
                                     <select
                                         className="w-full px-4 py-3 rounded-xl border border-black bg-white text-sm font-medium focus:outline-none appearance-none cursor-pointer"
@@ -1467,7 +1473,7 @@ export const BusinessView: React.FC<BusinessViewProps> = ({ userData, onUpdateUs
 
                             <div className="grid grid-cols-2 gap-4">
                                 <div className="space-y-2">
-                                    <label className="text-xs font-bold text-slate-500 uppercase">Amount Raised ($)</label>
+                                    <label className="text-xs font-bold text-slate-500 uppercase">{t('Amount Raised')} ({currencyLabel(currency)})</label>
                                     <input
                                         type="number"
                                         className="w-full px-4 py-3 rounded-xl border border-black bg-white text-sm font-medium focus:outline-none"
@@ -1477,7 +1483,7 @@ export const BusinessView: React.FC<BusinessViewProps> = ({ userData, onUpdateUs
                                     />
                                 </div>
                                 <div className="space-y-2">
-                                    <label className="text-xs font-bold text-slate-500 uppercase">Date Received</label>
+                                    <label className="text-xs font-bold text-slate-500 uppercase">{t('Date Received')}</label>
                                     <input
                                         type="date"
                                         className="w-full px-4 py-3 rounded-xl border border-black bg-white text-sm font-medium focus:outline-none"
@@ -1488,7 +1494,7 @@ export const BusinessView: React.FC<BusinessViewProps> = ({ userData, onUpdateUs
                             </div>
 
                             <div className="space-y-2">
-                                <label className="text-xs font-bold text-slate-500 uppercase">Funding Source</label>
+                                <label className="text-xs font-bold text-slate-500 uppercase">{t('Funding Source')}</label>
                                 <input
                                     type="text"
                                     className="w-full px-4 py-3 rounded-xl border border-black bg-white text-sm font-medium focus:outline-none"
@@ -1518,8 +1524,8 @@ export const BusinessView: React.FC<BusinessViewProps> = ({ userData, onUpdateUs
                     <div className="bg-white rounded-3xl w-full max-w-4xl shadow-2xl overflow-hidden flex flex-col max-h-[90vh]">
                         <div className="p-6 border-b border-slate-100 flex items-center justify-between bg-slate-50/50">
                             <div>
-                                <h2 className="text-xl font-bold text-slate-900">Invoice History</h2>
-                                <p className="text-xs text-slate-500 mt-0.5">Track and manage issued invoices.</p>
+                                <h2 className="text-xl font-bold text-slate-900">{t('Invoice History')}</h2>
+                                <p className="text-xs text-slate-500 mt-0.5">{t('Track and manage issued invoices.')}</p>
                             </div>
                             <button onClick={() => setShowInvoiceHistory(false)} className="p-2 hover:bg-slate-200 rounded-full text-slate-500 hover:text-black transition-colors">
                                 <X className="w-6 h-6" />
@@ -1529,12 +1535,12 @@ export const BusinessView: React.FC<BusinessViewProps> = ({ userData, onUpdateUs
                             <table className="w-full text-left text-sm text-slate-600 border-separate border-spacing-0">
                                 <thead className="bg-slate-50 text-slate-500 font-semibold sticky top-0 z-10">
                                     <tr>
-                                        <th className="px-6 py-4 border-b border-slate-100 font-bold text-[10px] uppercase tracking-wider">Number</th>
-                                        <th className="px-6 py-4 border-b border-slate-100 font-bold text-[10px] uppercase tracking-wider">Client</th>
-                                        <th className="px-6 py-4 border-b border-slate-100 font-bold text-[10px] uppercase tracking-wider">Title</th>
-                                        <th className="px-6 py-4 border-b border-slate-100 font-bold text-[10px] uppercase tracking-wider text-right">Amount</th>
-                                        <th className="px-6 py-4 border-b border-slate-100 font-bold text-[10px] uppercase tracking-wider text-right">Due Date</th>
-                                        <th className="px-6 py-4 border-b border-slate-100 font-bold text-[10px] uppercase tracking-wider text-right">Status</th>
+                                        <th className="px-6 py-4 border-b border-slate-100 font-bold text-[10px] uppercase tracking-wider">{t('Number')}</th>
+                                        <th className="px-6 py-4 border-b border-slate-100 font-bold text-[10px] uppercase tracking-wider">{t('Client')}</th>
+                                        <th className="px-6 py-4 border-b border-slate-100 font-bold text-[10px] uppercase tracking-wider">{t('Title')}</th>
+                                        <th className="px-6 py-4 border-b border-slate-100 font-bold text-[10px] uppercase tracking-wider text-right">{t('Amount')}</th>
+                                        <th className="px-6 py-4 border-b border-slate-100 font-bold text-[10px] uppercase tracking-wider text-right">{t('Due Date')}</th>
+                                        <th className="px-6 py-4 border-b border-slate-100 font-bold text-[10px] uppercase tracking-wider text-right">{t('Status')}</th>
                                     </tr>
                                 </thead>
                                 <tbody className="divide-y divide-slate-100">
@@ -1543,10 +1549,10 @@ export const BusinessView: React.FC<BusinessViewProps> = ({ userData, onUpdateUs
                                             <td className="px-6 py-4 font-mono text-xs font-bold text-slate-900">{inv.invoiceNumber}</td>
                                             <td className="px-6 py-4 font-medium">{inv.clientName}</td>
                                             <td className="px-6 py-4 text-xs">{inv.title}</td>
-                                            <td className="px-6 py-4 text-right font-bold text-black font-mono">${inv.amount.toLocaleString()}</td>
+                                            <td className="px-6 py-4 text-right font-bold text-black font-mono">{money(inv.amount || 0)}</td>
                                             <td className="px-6 py-4 text-right text-xs">{inv.dueDate}</td>
                                             <td className="px-6 py-4 text-right">
-                                                <span className={`px-2 py-0.5 rounded text-[10px] font-bold ${inv.status === 'Paid' ? 'bg-[#50C913]/20 text-black' : inv.status === 'Sent' ? 'bg-blue-100 text-blue-700' : 'bg-slate-100 text-slate-500'}`}>
+                                                <span className={`px-2 py-0.5 rounded text-[10px] font-bold ${inv.status === 'Paid' ? 'bg-[#388849]/20 text-black' : inv.status === 'Sent' ? 'bg-blue-100 text-blue-700' : 'bg-slate-100 text-slate-500'}`}>
                                                     {inv.status}
                                                 </span>
                                             </td>
@@ -1555,7 +1561,7 @@ export const BusinessView: React.FC<BusinessViewProps> = ({ userData, onUpdateUs
                                 </tbody>
                             </table>
                             {invoiceHistory.length === 0 && (
-                                <div className="p-10 text-center text-slate-400 text-sm">No invoice history found.</div>
+                                <div className="p-10 text-center text-slate-400 text-sm">{t('No invoice history found.')}</div>
                             )}
                         </div>
                     </div>
@@ -1568,8 +1574,8 @@ export const BusinessView: React.FC<BusinessViewProps> = ({ userData, onUpdateUs
                     <div className="bg-white rounded-3xl w-full max-w-4xl shadow-2xl overflow-hidden flex flex-col max-h-[90vh]">
                         <div className="p-6 border-b border-slate-100 flex items-center justify-between bg-slate-50/50">
                             <div>
-                                <h2 className="text-xl font-bold text-slate-900">Generate Intelligent Invoice</h2>
-                                <p className="text-xs text-slate-500 mt-0.5">Professional billing for your offerings.</p>
+                                <h2 className="text-xl font-bold text-slate-900">{t('Generate Intelligent Invoice')}</h2>
+                                <p className="text-xs text-slate-500 mt-0.5">{t('Professional billing for your offerings.')}</p>
                             </div>
                             <button onClick={() => setShowInvoiceModal(false)} className="p-2 hover:bg-slate-200 rounded-full text-slate-500 hover:text-black transition-colors">
                                 <X className="w-6 h-6" />
@@ -1583,11 +1589,11 @@ export const BusinessView: React.FC<BusinessViewProps> = ({ userData, onUpdateUs
                                         <div className="space-y-4">
                                             <h3 className="text-xs font-bold text-slate-400 uppercase tracking-widest flex items-center gap-2">
                                                 <div className="w-1.5 h-1.5 bg-black rounded-full"></div>
-                                                Bill To
+                                                {t('Bill To')}
                                             </h3>
                                             <div className="space-y-4">
                                                 <div className="space-y-1.5">
-                                                    <label className="text-[10px] font-bold text-slate-500 uppercase ml-1">Client Name</label>
+                                                    <label className="text-[10px] font-bold text-slate-500 uppercase ml-1">{t('Client Name')}</label>
                                                     <input
                                                         placeholder="e.g. Acme Corp"
                                                         className="w-full px-4 py-3 rounded-xl border border-black bg-white text-sm font-medium focus:outline-none"
@@ -1596,7 +1602,7 @@ export const BusinessView: React.FC<BusinessViewProps> = ({ userData, onUpdateUs
                                                     />
                                                 </div>
                                                 <div className="space-y-1.5">
-                                                    <label className="text-[10px] font-bold text-slate-500 uppercase ml-1">Client Email</label>
+                                                    <label className="text-[10px] font-bold text-slate-500 uppercase ml-1">{t('Client Email')}</label>
                                                     <input
                                                         placeholder="client@example.com"
                                                         className="w-full px-4 py-3 rounded-xl border border-black bg-white text-sm font-medium focus:outline-none"
@@ -1610,11 +1616,11 @@ export const BusinessView: React.FC<BusinessViewProps> = ({ userData, onUpdateUs
                                         <div className="space-y-4">
                                             <h3 className="text-xs font-bold text-slate-400 uppercase tracking-widest flex items-center gap-2">
                                                 <div className="w-1.5 h-1.5 bg-black rounded-full"></div>
-                                                Invoice Meta
+                                                {t('Invoice Meta')}
                                             </h3>
                                             <div className="space-y-4">
                                                 <div className="space-y-1.5">
-                                                    <label className="text-[10px] font-bold text-slate-500 uppercase ml-1">Invoice Title</label>
+                                                    <label className="text-[10px] font-bold text-slate-500 uppercase ml-1">{t('Invoice Title')}</label>
                                                     <input
                                                         placeholder="e.g. Q1 Consulting Fee"
                                                         className="w-full px-4 py-3 rounded-xl border border-black bg-white text-sm font-medium focus:outline-none"
@@ -1623,7 +1629,7 @@ export const BusinessView: React.FC<BusinessViewProps> = ({ userData, onUpdateUs
                                                     />
                                                 </div>
                                                 <div className="space-y-1.5">
-                                                    <label className="text-[10px] font-bold text-slate-500 uppercase ml-1">Due Date</label>
+                                                    <label className="text-[10px] font-bold text-slate-500 uppercase ml-1">{t('Due Date')}</label>
                                                     <input
                                                         type="date"
                                                         className="w-full px-4 py-3 rounded-xl border border-black bg-white text-sm font-medium focus:outline-none"
@@ -1639,18 +1645,18 @@ export const BusinessView: React.FC<BusinessViewProps> = ({ userData, onUpdateUs
                                         <div className="space-y-4">
                                             <h3 className="text-xs font-bold text-slate-400 uppercase tracking-widest flex items-center gap-2">
                                                 <div className="w-1.5 h-1.5 bg-black rounded-full"></div>
-                                                Offering Selection
+                                                {t('Offering Selection')}
                                             </h3>
                                             <div className="space-y-4">
                                                 <div className="space-y-1.5">
-                                                    <label className="text-[10px] font-bold text-slate-500 uppercase ml-1">Choose Service/Product</label>
+                                                    <label className="text-[10px] font-bold text-slate-500 uppercase ml-1">{t('Choose Service/Product')}</label>
                                                     <div className="relative">
                                                         <select
                                                             className="w-full px-4 py-3 rounded-xl border border-black bg-white text-sm font-medium focus:outline-none appearance-none cursor-pointer"
                                                             value={newInvoice.serviceId}
                                                             onChange={handleServiceSelect}
                                                         >
-                                                            <option value="">Select Offering...</option>
+                                                            <option value="">{t('Select Offering...')}</option>
                                                             {servicesList.map((s: any) => (
                                                                 <option key={s._id} value={s._id}>{s.name} ({s.type})</option>
                                                             ))}
@@ -1661,7 +1667,7 @@ export const BusinessView: React.FC<BusinessViewProps> = ({ userData, onUpdateUs
 
                                                 {selectedServiceForInvoice?.type === 'Product' && (
                                                     <div className="space-y-1.5 animate-fade-in">
-                                                        <label className="text-[10px] font-bold text-slate-500 uppercase ml-1">Select Plan</label>
+                                                        <label className="text-[10px] font-bold text-slate-500 uppercase ml-1">{t('Select Plan')}</label>
                                                         <div className="relative">
                                                             <select
                                                                 className="w-full px-4 py-3 rounded-xl border border-black bg-white text-sm font-medium focus:outline-none appearance-none cursor-pointer"
@@ -1669,7 +1675,7 @@ export const BusinessView: React.FC<BusinessViewProps> = ({ userData, onUpdateUs
                                                                 onChange={handlePlanSelect}
                                                             >
                                                                 {selectedServiceForInvoice.plans?.map((p: any) => (
-                                                                    <option key={p.id} value={p.id}>{p.name} - ${p.price}</option>
+                                                                    <option key={p.id} value={p.id}>{p.name} - {money(Number(p.price) || 0)}</option>
                                                                 ))}
                                                             </select>
                                                             <ChevronDown className="absolute right-4 top-1/2 -translate-y-1/2 w-4 h-4 text-black pointer-events-none" />
@@ -1690,8 +1696,8 @@ export const BusinessView: React.FC<BusinessViewProps> = ({ userData, onUpdateUs
                                                             min="1"
                                                         />
                                                         <div className="bg-slate-100 px-4 py-3 rounded-xl border border-slate-200 min-w-[120px] text-right">
-                                                            <span className="text-[10px] font-bold text-slate-400 block uppercase leading-none mb-1">Total Amount</span>
-                                                            <span className="text-sm font-bold text-slate-900">${newInvoice.amount.toLocaleString()}</span>
+                                                            <span className="text-[10px] font-bold text-slate-400 block uppercase leading-none mb-1">{t('Total Amount')}</span>
+                                                            <span className="text-sm font-bold text-slate-900">{money(newInvoice.amount || 0)}</span>
                                                         </div>
                                                     </div>
                                                 </div>
@@ -1705,7 +1711,7 @@ export const BusinessView: React.FC<BusinessViewProps> = ({ userData, onUpdateUs
                                                 className="w-full py-4 bg-black text-white font-bold rounded-2xl flex items-center justify-center gap-2 hover:bg-slate-900 transition-all shadow-xl active:scale-[0.98] disabled:opacity-30"
                                             >
                                                 <Zap className="w-4 h-4 text-[var(--primary-color)]" />
-                                                Generate Preview
+                                                {t('Generate Preview')}
                                             </button>
                                         </div>
                                     </div>
@@ -1722,20 +1728,20 @@ export const BusinessView: React.FC<BusinessViewProps> = ({ userData, onUpdateUs
                                                     </div>
                                                     <span className="text-xl font-bold tracking-tight text-black">{userData?.businessName || 'AMSquare Enterprise'}</span>
                                                 </div>
-                                                <p className="text-xs text-slate-500 font-medium">Billed to: <span className="text-black font-bold">{generatedInvoice.clientName}</span> ({generatedInvoice.clientEmail})</p>
+                                                <p className="text-xs text-slate-500 font-medium">{t('Billed to:')} <span className="text-black font-bold">{generatedInvoice.clientName}</span> ({generatedInvoice.clientEmail})</p>
                                             </div>
                                             <div className="text-right">
-                                                <h4 className="text-2xl font-bold text-black uppercase tracking-tighter">Invoice</h4>
+                                                <h4 className="text-2xl font-bold text-black uppercase tracking-tighter">{t('Invoice')}</h4>
                                                 <p className="text-[10px] font-mono text-slate-500 font-bold">{generatedInvoice.id}</p>
-                                                <p className="text-xs text-slate-500 mt-2">Due Date: <span className="text-black font-bold">{generatedInvoice.dueDate}</span></p>
+                                                <p className="text-xs text-slate-500 mt-2">{t('Due Date:')} <span className="text-black font-bold">{generatedInvoice.dueDate}</span></p>
                                             </div>
                                         </div>
 
                                         <div className="space-y-6">
                                             <div className="grid grid-cols-4 text-[10px] font-bold text-slate-400 uppercase tracking-widest px-2">
-                                                <div className="col-span-2">Description</div>
-                                                <div className="text-center">Rate / Qty</div>
-                                                <div className="text-right">Total</div>
+                                                <div className="col-span-2">{t('Description')}</div>
+                                                <div className="text-center">{t('Rate / Qty')}</div>
+                                                <div className="text-right">{t('Total')}</div>
                                             </div>
 
                                             <div className="bg-white rounded-2xl p-6 border border-slate-100 shadow-sm grid grid-cols-4 items-center">
@@ -1745,11 +1751,11 @@ export const BusinessView: React.FC<BusinessViewProps> = ({ userData, onUpdateUs
                                                     <span className="inline-block mt-2 px-2 py-0.5 bg-slate-100 rounded text-[9px] font-bold text-slate-500 uppercase tracking-wide">{generatedInvoice.billingFrequency}</span>
                                                 </div>
                                                 <div className="text-center">
-                                                    <div className="font-bold text-slate-900">${generatedInvoice.unitPrice.toLocaleString()}</div>
+                                                    <div className="font-bold text-slate-900">{money(generatedInvoice.unitPrice || 0)}</div>
                                                     <div className="text-[10px] text-slate-400">× {generatedInvoice.quantity} units</div>
                                                 </div>
                                                 <div className="text-right">
-                                                    <div className="text-lg font-black text-black">${generatedInvoice.amount.toLocaleString()}</div>
+                                                    <div className="text-lg font-black text-black">{money(generatedInvoice.amount || 0)}</div>
                                                 </div>
                                             </div>
                                         </div>
@@ -1757,16 +1763,16 @@ export const BusinessView: React.FC<BusinessViewProps> = ({ userData, onUpdateUs
                                         <div className="mt-8 flex justify-end">
                                             <div className="w-full max-w-[240px] space-y-3">
                                                 <div className="flex justify-between text-sm">
-                                                    <span className="text-slate-500">Subtotal</span>
-                                                    <span className="font-bold text-slate-900">${generatedInvoice.amount.toLocaleString()}</span>
+                                                    <span className="text-slate-500">{t('Subtotal')}</span>
+                                                    <span className="font-bold text-slate-900">{money(generatedInvoice.amount || 0)}</span>
                                                 </div>
                                                 <div className="flex justify-between text-sm">
-                                                    <span className="text-slate-500">Tax (0%)</span>
-                                                    <span className="font-bold text-slate-900">$0.00</span>
+                                                    <span className="text-slate-500">{t('Tax (0%)')}</span>
+                                                    <span className="font-bold text-slate-900">{money(0)}</span>
                                                 </div>
                                                 <div className="pt-3 border-t border-slate-200 flex justify-between items-baseline">
-                                                    <span className="font-black text-slate-900 uppercase text-xs">Total Due</span>
-                                                    <span className="text-3xl font-black text-black tracking-tighter">${generatedInvoice.amount.toLocaleString()}</span>
+                                                    <span className="font-black text-slate-900 uppercase text-xs">{t('Total Due')}</span>
+                                                    <span className="text-3xl font-black text-black tracking-tighter">{money(generatedInvoice.amount || 0)}</span>
                                                 </div>
                                             </div>
                                         </div>
@@ -1790,12 +1796,12 @@ export const BusinessView: React.FC<BusinessViewProps> = ({ userData, onUpdateUs
                                                 <>
                                                     <div className="absolute inset-0 bg-gradient-to-r from-transparent via-white/10 to-transparent -translate-x-full group-hover:translate-x-full transition-transform duration-1000"></div>
                                                     <Send className="w-4 h-4 text-[var(--primary-color)]" />
-                                                    <span>Finalize & Send to Client</span>
+                                                    <span>{t('Finalize & Send to Client')}</span>
                                                 </>
                                             )}
                                         </button>
                                     </div>
-                                    <p className="text-[10px] text-slate-400 text-center font-medium">By sending, you agree to AMSquare's terms of service and automated collection policy.</p>
+                                    <p className="text-[10px] text-slate-400 text-center font-medium">{t('By sending, you agree to AMSquare\'s terms of service and automated collection policy.')}</p>
                                 </div>
                             )}
                         </div>

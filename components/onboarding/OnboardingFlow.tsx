@@ -4,6 +4,7 @@ import { ArrowLeft, ChevronDown, X, Check, Mail, Lock, Loader2, AlertCircle, Che
 import { useMutation, useQuery } from 'convex/react';
 import { api } from '../../convex/_generated/api';
 import { UserData } from '../../types';
+import { useI18n } from '../../utils/i18n';
 
 interface OnboardingFlowProps {
     onLogin: (sessionToken: string, firstLogin?: boolean) => void;
@@ -155,6 +156,7 @@ const LEGAL_STRUCTURES: Record<string, string[]> = {
 const RESEND_COOLDOWN_SECONDS = 30;
 
 export const OnboardingFlow: React.FC<OnboardingFlowProps> = ({ onLogin, inviteToken: initialInviteToken }) => {
+  const { t } = useI18n();
     // If there's an invite token, default to step 1 of signup immediately
     // Note: step 0 is the welcome screen.
     const [step, setStep] = useState(initialInviteToken ? 1 : 0);
@@ -479,7 +481,7 @@ export const OnboardingFlow: React.FC<OnboardingFlowProps> = ({ onLogin, inviteT
                                 <span className="text-xs font-bold text-slate-500 block leading-tight">
                                     {flowType === 'signup' ? `${step}/3` : `${step}/2`}
                                 </span>
-                                <span className="text-sm font-bold text-[#50C913]">
+                                <span className="text-sm font-bold text-[#388849]">
                                     {flowType === 'signup' && step === 1 && 'Owner'}
                                     {flowType === 'signup' && step === 2 && 'Business'}
                                     {flowType === 'signup' && step === 3 && 'Regulations'}
@@ -496,22 +498,22 @@ export const OnboardingFlow: React.FC<OnboardingFlowProps> = ({ onLogin, inviteT
                         {step === 0 && (
                             <div className="space-y-12 animate-fade-in">
                                 <div className="flex items-center gap-3">
-                                    <div className="w-12 h-12 border-[3px] border-[#50C913] rounded-xl flex items-center justify-center rotate-45">
-                                        <div className="w-6 h-6 bg-[#50C913] rounded-sm"></div>
+                                    <div className="w-12 h-12 border-[3px] border-[#388849] rounded-xl flex items-center justify-center rotate-45">
+                                        <div className="w-6 h-6 bg-[#388849] rounded-sm"></div>
                                     </div>
                                     <div className="flex flex-col ml-3">
-                                        <span className="font-bold text-slate-900 text-lg tracking-widest leading-none">AM</span>
-                                        <span className="font-bold text-slate-900 text-lg tracking-widest leading-none">SQUARE</span>
-                                        <span className="text-[8px] font-bold text-slate-400 tracking-[0.2em] mt-1">ADVANCED AGENTIC MONEY MANAGEMENT</span>
+                                        <span className="font-bold text-slate-900 text-lg tracking-widest leading-none">{t('AM')}</span>
+                                        <span className="font-bold text-slate-900 text-lg tracking-widest leading-none">{t('SQUARE')}</span>
+                                        <span className="text-[8px] font-bold text-slate-400 tracking-[0.2em] mt-1">{t('ADVANCED AGENTIC MONEY MANAGEMENT')}</span>
                                     </div>
                                 </div>
 
                                 <div className="space-y-6">
                                     <h1 className="text-5xl font-bold text-slate-900 leading-[1.15] max-w-[20ch]">
-                                        Enjoy the simplicity of <span className="text-[#50C913]">advanced</span> asset <span className="text-[#50C913]">management</span>!
+                                        {t('Enjoy the simplicity of')} <span className="text-[#388849]">{t('advanced')}</span> {t('asset')} <span className="text-[#388849]">{t('management')}</span>!
                                     </h1>
                                     <p className="text-slate-500 text-sm leading-relaxed max-w-md">
-                                        A corporate AI-powered finance system enabling SMEs and enterprises to automate treasury management, payroll, and vendor payments.
+                                        {t('A corporate AI-powered finance system enabling SMEs and enterprises to automate treasury management, payroll, and vendor payments.')}
                                     </p>
                                 </div>
 
@@ -522,24 +524,24 @@ export const OnboardingFlow: React.FC<OnboardingFlowProps> = ({ onLogin, inviteT
                                                 onClick={() => startFlow('login')}
                                                 className="w-full py-4 rounded-xl border-2 border-slate-900 text-slate-900 font-bold hover:bg-slate-50 transition-colors"
                                             >
-                                                Login
+                                                {t('Login')}
                                             </button>
                                             <button
                                                 onClick={() => startFlow('signup')}
                                                 className="w-full py-4 rounded-xl bg-black text-white font-bold hover:bg-slate-900 transition-colors shadow-lg shadow-black/20"
                                             >
-                                                Sign Up
+                                                {t('Sign Up')}
                                             </button>
                                         </>
                                     )}
                                     {inviteToken && (
-                                        <div className="bg-[#50C913]/10 border border-[#50C913]/20 p-4 rounded-xl text-center">
-                                            <p className="font-bold text-slate-900 mb-2">You've been invited!</p>
+                                        <div className="bg-[#388849]/10 border border-[#388849]/20 p-4 rounded-xl text-center">
+                                            <p className="font-bold text-slate-900 mb-2">{t('You\'ve been invited!')}</p>
                                             <button
                                                 onClick={() => startFlow('signup')}
                                                 className="w-full py-4 rounded-xl bg-black text-white font-bold hover:bg-slate-900 transition-colors shadow-lg shadow-black/20"
                                             >
-                                                Accept Invitation
+                                                {t('Accept Invitation')}
                                             </button>
                                         </div>
                                     )}
@@ -550,8 +552,8 @@ export const OnboardingFlow: React.FC<OnboardingFlowProps> = ({ onLogin, inviteT
                         {/* LOGIN FLOW - Step 1: Email */}
                         {flowType === 'login' && step === 1 && (
                             <div className="space-y-8 animate-fade-in">
-                                <h1 className="text-4xl font-bold text-slate-900">Welcome back.</h1>
-                                <p className="text-slate-500">Enter your email to receive a login code.</p>
+                                <h1 className="text-4xl font-bold text-slate-900">{t('Welcome back.')}</h1>
+                                <p className="text-slate-500">{t('Enter your email to receive a login code.')}</p>
 
                                 <div className="space-y-6">
                                     <div className="relative group">
@@ -584,8 +586,8 @@ export const OnboardingFlow: React.FC<OnboardingFlowProps> = ({ onLogin, inviteT
                         {/* LOGIN FLOW - Step 2: Code */}
                         {flowType === 'login' && step === 2 && (
                             <div className="space-y-8 animate-fade-in">
-                                <h1 className="text-4xl font-bold text-slate-900">Check your inbox.</h1>
-                                <p className="text-slate-500">We sent a verification code to <span className="font-bold text-slate-900">{loginEmail}</span>.</p>
+                                <h1 className="text-4xl font-bold text-slate-900">{t('Check your inbox.')}</h1>
+                                <p className="text-slate-500">{t('We sent a verification code to')} <span className="font-bold text-slate-900">{loginEmail}</span>.</p>
 
                                 <div className="space-y-6">
                                     <div className="relative group">
@@ -599,7 +601,7 @@ export const OnboardingFlow: React.FC<OnboardingFlowProps> = ({ onLogin, inviteT
                                     </div>
 
                                     <div className="flex items-center justify-between gap-3 text-sm">
-                                        <span className={resendNotice ? "font-medium text-[#50C913]" : "text-slate-500"}>
+                                        <span className={resendNotice ? "font-medium text-[#388849]" : "text-slate-500"}>
                                             {resendNotice || "Didn't get the code?"}
                                         </span>
                                         <button
@@ -637,16 +639,16 @@ export const OnboardingFlow: React.FC<OnboardingFlowProps> = ({ onLogin, inviteT
                         {/* SIGNUP FLOW - Step 1: Owner */}
                         {flowType === 'signup' && step === 1 && (
                             <div className="space-y-8 animate-fade-in">
-                                <h1 className="text-4xl font-bold text-slate-900">Let's get started!</h1>
+                                <h1 className="text-4xl font-bold text-slate-900">{t('Let\'s get started!')}</h1>
 
                                 <div className="space-y-6">
                                     <FloatingLabelInput
-                                        label="First name" placeholder="John"
+                                        label="First name" placeholder={t('John')}
                                         value={formData.firstName} onChange={(e) => updateField('firstName', e.target.value)}
                                         error={validationErrors.firstName}
                                     />
                                     <FloatingLabelInput
-                                        label="Last name" placeholder="Doe"
+                                        label="Last name" placeholder={t('Doe')}
                                         value={formData.lastName} onChange={(e) => updateField('lastName', e.target.value)}
                                         error={validationErrors.lastName}
                                     />
@@ -659,7 +661,7 @@ export const OnboardingFlow: React.FC<OnboardingFlowProps> = ({ onLogin, inviteT
                                     {signupEmailCheck?.isExistingUser && formData.email.includes('@') && (
                                         <div className="text-xs text-red-600 font-bold flex items-center gap-1.5 -mt-4 mb-2 animate-fade-in pl-1">
                                             <AlertCircle className="w-3.5 h-3.5" />
-                                            Account exists, please login instead.
+                                            {t('Account exists, please login instead.')}
                                         </div>
                                     )}
 
@@ -669,14 +671,14 @@ export const OnboardingFlow: React.FC<OnboardingFlowProps> = ({ onLogin, inviteT
                                                 type="checkbox"
                                                 checked={termsAccepted}
                                                 onChange={(e) => { setTermsAccepted(e.target.checked); if (e.target.checked) setValidationErrors(prev => ({ ...prev, terms: '' })); }}
-                                                className={`peer h-5 w-5 cursor-pointer appearance-none rounded-md border transition-all checked:border-[#50C913] checked:bg-[#50C913] ${validationErrors.terms ? 'border-red-500 bg-red-50' : 'border-slate-300'}`}
+                                                className={`peer h-5 w-5 cursor-pointer appearance-none rounded-md border transition-all checked:border-[#388849] checked:bg-[#388849] ${validationErrors.terms ? 'border-red-500 bg-red-50' : 'border-slate-300'}`}
                                             />
                                             <div className="pointer-events-none absolute top-2/4 left-2/4 -translate-y-2/4 -translate-x-2/4 text-white opacity-0 transition-opacity peer-checked:opacity-100">
                                                 <svg xmlns="http://www.w3.org/2000/svg" className="h-3.5 w-3.5" viewBox="0 0 20 20" fill="currentColor"><path fillRule="evenodd" d="M16.707 5.293a1 1 0 010 1.414l-8 8a1 1 0 01-1.414 0l-4-4a1 1 0 011.414-1.414L8 12.586l7.293-7.293a1 1 0 011.414 0z" clipRule="evenodd" /></svg>
                                             </div>
                                         </div>
                                         <label className={`text-xs font-medium leading-relaxed cursor-pointer ${validationErrors.terms ? 'text-red-500' : 'text-slate-600'}`} onClick={() => setTermsAccepted(!termsAccepted)}>
-                                            I've read and I agree to the <span className={`${validationErrors.terms ? 'text-red-600' : 'text-[#50C913]'}`}>terms</span> and <span className={`${validationErrors.terms ? 'text-red-600' : 'text-[#50C913]'}`}>policies</span> related to AMSquare Entreprise
+                                            {t("I've read and I agree to the")} <span className={`${validationErrors.terms ? 'text-red-600' : 'text-[#388849]'}`}>{t('terms')}</span> {t('and')} <span className={`${validationErrors.terms ? 'text-red-600' : 'text-[#388849]'}`}>{t('policies')}</span> {t('related to AMSquare Enterprise')}
                                         </label>
                                     </div>
                                 </div>
@@ -702,22 +704,22 @@ export const OnboardingFlow: React.FC<OnboardingFlowProps> = ({ onLogin, inviteT
                         {/* SIGNUP FLOW - Step 2: Business */}
                         {flowType === 'signup' && step === 2 && (
                             <div className="space-y-8 animate-fade-in">
-                                <h1 className="text-4xl font-bold text-slate-900">Set up your <span className="text-[#50C913]">business</span>.</h1>
+                                <h1 className="text-4xl font-bold text-slate-900">{t('Set up your')} <span className="text-[#388849]">{t('business')}</span>.</h1>
 
                                 <div className="space-y-6">
                                     <FloatingLabelInput
-                                        label="Business legal name" placeholder="Vantar"
+                                        label="Business legal name" placeholder={t('Vantar')}
                                         value={formData.businessName} onChange={(e) => updateField('businessName', e.target.value)}
                                         error={validationErrors.businessName}
                                     />
                                     <FloatingLabelSelect
-                                        label="Niche (Industry)" placeholder="Select a niche"
+                                        label="Niche (Industry)" placeholder={t('Select a niche')}
                                         value={formData.niche} onChange={(e) => updateField('niche', e.target.value)}
                                         options={NICHES}
                                         error={validationErrors.niche}
                                     />
                                     <FloatingLabelDataList
-                                        label="Primary location" placeholder="Country, City"
+                                        label="Primary location" placeholder={t('Country, City')}
                                         listId="locations-list"
                                         options={LOCATIONS}
                                         value={formData.location}
@@ -747,24 +749,24 @@ export const OnboardingFlow: React.FC<OnboardingFlowProps> = ({ onLogin, inviteT
                         {/* SIGNUP FLOW - Step 3: Agent / Structure */}
                         {flowType === 'signup' && step === 3 && (
                             <div className="space-y-8 animate-fade-in">
-                                <h1 className="text-4xl font-bold text-slate-900">Prepare your <span className="text-[#50C913]">agent</span>.</h1>
+                                <h1 className="text-4xl font-bold text-slate-900">{t('Prepare your')} <span className="text-[#388849]">{t('agent')}</span>.</h1>
 
                                 <div className="space-y-6">
                                     <FloatingLabelSelect
-                                        label="Legal structure" placeholder="Select the appropriate structure"
+                                        label="Legal structure" placeholder={t('Select the appropriate structure')}
                                         value={formData.legalStructure} onChange={(e) => updateField('legalStructure', e.target.value)}
                                         options={currentLegalStructures}
                                         error={validationErrors.legalStructure}
                                     />
                                     <FloatingLabelMultiSelect
-                                        label="Operation range" placeholder="Select regions/countries"
+                                        label="Operation range" placeholder={t('Select regions/countries')}
                                         value={formData.operationRange}
                                         onChange={(val) => updateField('operationRange', val)}
                                         options={CONTINENTS_AND_COUNTRIES}
                                         error={validationErrors.operationRange}
                                     />
                                     <FloatingLabelSelect
-                                        label="Size" placeholder="Select employee count"
+                                        label="Size" placeholder={t('Select employee count')}
                                         value={formData.size} onChange={(e) => updateField('size', e.target.value)}
                                         options={SIZES}
                                         error={validationErrors.size}
@@ -794,11 +796,11 @@ export const OnboardingFlow: React.FC<OnboardingFlowProps> = ({ onLogin, inviteT
                 {/* Right Column - Visuals */}
                 <div className="hidden lg:flex w-1/2 bg-black rounded-[20px] relative items-center justify-center overflow-hidden">
                     <div className="absolute inset-0 flex items-center justify-center opacity-30">
-                        <div className="w-[600px] h-[600px] border-[40px] border-[#50C913]/20 rounded-[100px] rotate-45 absolute"></div>
-                        <div className="w-[300px] h-[300px] bg-[#50C913]/10 rounded-[60px] rotate-45 absolute backdrop-blur-sm"></div>
-                        <div className="w-[150px] h-[150px] bg-[#50C913]/5 rounded-[30px] rotate-45 absolute"></div>
+                        <div className="w-[600px] h-[600px] border-[40px] border-[#388849]/20 rounded-[100px] rotate-45 absolute"></div>
+                        <div className="w-[300px] h-[300px] bg-[#388849]/10 rounded-[60px] rotate-45 absolute backdrop-blur-sm"></div>
+                        <div className="w-[150px] h-[150px] bg-[#388849]/5 rounded-[30px] rotate-45 absolute"></div>
                     </div>
-                    <div className="absolute -top-40 -right-40 w-[500px] h-[500px] border-[60px] border-[#50C913]/10 rounded-[80px] rotate-45 opacity-30"></div>
+                    <div className="absolute -top-40 -right-40 w-[500px] h-[500px] border-[60px] border-[#388849]/10 rounded-[80px] rotate-45 opacity-30"></div>
 
                     <div className={`relative z-10 max-w-md mt-[400px] pl-0 transition-all duration-500 ease-in-out ${isAnimating ? (step === 3 && flowType === 'signup' ? 'translate-y-[-20px] opacity-0' : 'opacity-0') : (step === 3 && flowType === 'signup' ? 'translate-y-0 opacity-100' : 'opacity-100')}`}>
                         <p className="text-white text-lg font-medium leading-relaxed mb-8 h-24">
@@ -810,7 +812,7 @@ export const OnboardingFlow: React.FC<OnboardingFlowProps> = ({ onLogin, inviteT
                                     {(step === 3 && flowType === 'signup' ? [0, 1, 2, 3] : features).map((_, idx) => (
                                         <div
                                             key={idx}
-                                            className={`h-1 rounded-full transition-all duration-300 ${idx === rightPanelContent.progress ? 'w-8 bg-[#50C913]' : 'w-2 bg-white/20'}`}
+                                            className={`h-1 rounded-full transition-all duration-300 ${idx === rightPanelContent.progress ? 'w-8 bg-[#388849]' : 'w-2 bg-white/20'}`}
                                         />
                                     ))}
                                 </div>
@@ -847,6 +849,7 @@ const FloatingLabelSelect = ({ label, placeholder, options, value, onChange, err
     </div>
 );
 const FloatingLabelMultiSelect = ({ label, placeholder, options, value, onChange, error }: any) => {
+    const { t } = useI18n();
     const [isOpen, setIsOpen] = useState(false);
     const [searchTerm, setSearchTerm] = useState('');
     const containerRef = useRef<HTMLDivElement>(null);
@@ -917,13 +920,13 @@ const FloatingLabelMultiSelect = ({ label, placeholder, options, value, onChange
                         const isSelected = value.includes(opt);
                         if (isHeader) return <div key={i} className="px-4 py-2 text-xs font-bold text-slate-400 bg-slate-50 sticky top-0">{opt.replace(/---/g, '').trim()}</div>;
                         return (
-                            <div key={i} onClick={() => toggleOption(opt)} className={`px-4 py-2.5 text-sm cursor-pointer hover:bg-slate-50 flex items-center justify-between ${isSelected ? 'bg-slate-50 text-[#50C913] font-medium' : 'text-slate-700'}`}>
+                            <div key={i} onClick={() => toggleOption(opt)} className={`px-4 py-2.5 text-sm cursor-pointer hover:bg-slate-50 flex items-center justify-between ${isSelected ? 'bg-slate-50 text-[#388849] font-medium' : 'text-slate-700'}`}>
                                 {opt}
                                 {isSelected && <Check className="w-4 h-4" />}
                             </div>
                         );
                     }) : (
-                        <div className="px-4 py-3 text-sm text-slate-500">No matching locations found.</div>
+                        <div className="px-4 py-3 text-sm text-slate-500">{t('No matching locations found.')}</div>
                     )}
                 </div>
             )}
@@ -940,11 +943,14 @@ const FloatingLabelDataList = ({ label, placeholder, listId, options, value, onC
         {error && <span className="absolute -bottom-5 left-1 text-[10px] font-bold text-red-500 animate-slide-up">{error}</span>}
     </div>
 );
-const SocialButtons = () => (
+const SocialButtons = () => {
+    const { t } = useI18n();
+    return (
     <div className="space-y-3 pt-4">
-        <button className="w-full py-3.5 rounded-full border border-slate-300 flex items-center justify-center gap-3 font-bold text-slate-700 hover:bg-slate-50 transition-colors text-sm"><GoogleIcon /> Continue with Google</button>
-        <button className="w-full py-3.5 rounded-full border border-slate-300 flex items-center justify-center gap-3 font-bold text-slate-700 hover:bg-slate-50 transition-colors text-sm"><AppleIcon /> Continue with Apple</button>
+        <button className="w-full py-3.5 rounded-full border border-slate-300 flex items-center justify-center gap-3 font-bold text-slate-700 hover:bg-slate-50 transition-colors text-sm"><GoogleIcon /> {t('Continue with Google')}</button>
+        <button className="w-full py-3.5 rounded-full border border-slate-300 flex items-center justify-center gap-3 font-bold text-slate-700 hover:bg-slate-50 transition-colors text-sm"><AppleIcon /> {t('Continue with Apple')}</button>
     </div>
-);
+    );
+};
 const GoogleIcon = () => (<svg width="20" height="20" viewBox="0 0 24 24" fill="none" xmlns="http://www.w3.org/2000/svg"><path d="M23.52 12.29C23.52 11.43 23.44 10.61 23.3 9.82H12V14.45H18.47C18.18 15.93 17.32 17.18 16.03 18.04V21.03H19.9C22.16 18.94 23.52 15.91 23.52 12.29Z" fill="#4285F4" /><path d="M12 24C15.24 24 17.96 22.93 19.9 21.03L16.03 18.04C14.96 18.76 13.59 19.18 12 19.18C8.88 19.18 6.24 17.08 5.29 14.25H1.29V17.34C3.25 21.23 7.31 24 12 24Z" fill="#34A853" /><path d="M5.29 14.25C5.04 13.41 4.9 12.52 4.9 11.61C4.9 10.7 5.04 9.81 5.29 8.97V5.88H1.29C0.47 7.52 0 9.5 0 11.61C0 13.72 0.47 15.7 1.29 17.34L5.29 14.25Z" fill="#FBBC05" /><path d="M12 4.05C13.76 4.05 15.34 4.66 16.59 5.85L19.98 2.46C17.96 0.58 15.24 0 12 0C7.31 0 3.25 2.77 1.29 6.66L5.29 9.75C6.24 6.92 8.88 4.05 12 4.05Z" fill="#EA4335" /></svg>);
 const AppleIcon = () => (<svg width="20" height="20" viewBox="0 0 24 24" fill="black" xmlns="http://www.w3.org/2000/svg"><path d="M17.05 20.28C16.05 21.72 14.94 23.95 13.25 23.95C11.66 23.95 11.16 23.01 9.33 23.01C7.49 23.01 6.9 23.92 5.38 23.95C3.76 23.98 2.37 21.5 1.34 20.01C-0.75 16.99 -0.62 11.37 2.12 9.77C3.47 8.98 5.61 8.87 6.99 9.68C8.28 10.43 9.07 10.46 9.94 10.46C10.81 10.46 11.85 10.22 13.01 9.6C14.65 8.73 15.9 8.8 16.63 9.15C13.43 11.07 12.65 15.54 15.35 17.15C14.7 18.57 13.88 20.06 17.05 20.28ZM12.03 6.25C12.75 5.37 13.24 4.14 13.1 2.92C12.01 3.03 10.69 3.65 9.91 4.56C9.17 5.41 8.63 6.67 8.81 7.89C10.03 7.98 11.27 7.15 12.03 6.25Z" /></svg>);

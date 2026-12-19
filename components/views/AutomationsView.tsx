@@ -2,6 +2,8 @@
 import React, { useState } from 'react';
 import { Workflow, Zap, Play, Pause, DollarSign, Clock, Layers, Plus, X, ArrowRight, Sparkles, Check, PieChart, AlertCircle, Trash2 } from 'lucide-react';
 import { AutomationRule, UserData } from '../../types';
+import { currencyLabel, formatMoney } from '../../convex/lib/currency';
+import { useI18n } from '../../utils/i18n';
 
 interface AutomationsViewProps {
     rules: AutomationRule[];
@@ -12,6 +14,10 @@ interface AutomationsViewProps {
 }
 
 export const AutomationsView: React.FC<AutomationsViewProps> = ({ rules, onAddRule, onToggleRule, onDeleteRule, userData }) => {
+    const { t, locale } = useI18n();
+    const currency = userData?.currency || 'USD';
+    const money = (n: number) => formatMoney(Number(n) || 0, currency, locale);
+
     const isFresh = userData?.isFreshSignup;
     const [isModalOpen, setIsModalOpen] = useState(false);
     const [newRule, setNewRule] = useState({
@@ -58,15 +64,15 @@ export const AutomationsView: React.FC<AutomationsViewProps> = ({ rules, onAddRu
         <div className="space-y-6 animate-fade-in relative">
             <div className="flex flex-col md:flex-row justify-between md:items-end gap-4">
                 <div>
-                    <h1 className="text-2xl font-bold text-slate-900 tracking-tight">Automations & Rules</h1>
-                    <p className="text-slate-500 text-sm mt-1">Configure logic for automatic fund allocation.</p>
+                    <h1 className="text-2xl font-bold text-slate-900 tracking-tight">{t('Automations & Rules')}</h1>
+                    <p className="text-slate-500 text-sm mt-1">{t('Configure logic for automatic fund allocation.')}</p>
                 </div>
                 <button
                     onClick={() => setIsModalOpen(true)}
                     className="bg-black hover:bg-slate-900 text-white px-4 py-2 rounded-xl font-bold text-xs flex items-center gap-2 transition-all shadow-lg active:scale-95"
                 >
                     <Plus className="w-3.5 h-3.5" />
-                    Create New Rule
+                    {t('Create New Rule')}
                 </button>
             </div>
 
@@ -77,15 +83,15 @@ export const AutomationsView: React.FC<AutomationsViewProps> = ({ rules, onAddRu
                             <div className="w-16 h-16 bg-slate-50 rounded-full flex items-center justify-center mb-4">
                                 <Layers className="w-8 h-8 text-slate-300" />
                             </div>
-                            <h3 className="text-lg font-bold text-slate-900">No automations yet</h3>
+                            <h3 className="text-lg font-bold text-slate-900">{t('No automations yet')}</h3>
                             <p className="text-slate-500 text-sm mt-2 max-w-xs leading-relaxed">
-                                You can create rules manually or ask Ralph, your Agent, to set them up for you in the chat.
+                                {t('You can create rules manually or ask Ralph, your Agent, to set them up for you in the chat.')}
                             </p>
                             <button
                                 onClick={() => setIsModalOpen(true)}
-                                className="mt-6 text-[#50C913] font-bold text-sm hover:underline"
+                                className="mt-6 text-[#388849] font-bold text-sm hover:underline"
                             >
-                                Start with a template
+                                {t('Start with a template')}
                             </button>
                         </div>
                     ) : (
@@ -93,14 +99,14 @@ export const AutomationsView: React.FC<AutomationsViewProps> = ({ rules, onAddRu
                             <div key={rule.id} className={`bg-white rounded-2xl border p-5 transition-all duration-300 ${rule.active ? 'border-slate-200 shadow-sm hover:shadow-md' : 'border-slate-100 opacity-60 grayscale'}`}>
                                 <div className="flex items-start justify-between mb-3">
                                     <div className="flex items-center gap-3">
-                                        <div className={`p-2 rounded-xl ${rule.active ? 'bg-[#50C913]/10 text-[#50C913]' : 'bg-slate-100 text-slate-400'}`}>
+                                        <div className={`p-2 rounded-xl ${rule.active ? 'bg-[#388849]/10 text-[#388849]' : 'bg-slate-100 text-slate-400'}`}>
                                             <Workflow className="w-4 h-4" />
                                         </div>
                                         <div>
                                             <div className="flex items-center gap-2">
                                                 <h3 className="font-bold text-slate-900 text-sm">{rule.name}</h3>
                                                 {rule.source === 'agent' && (
-                                                    <span className="text-[9px] font-bold bg-black text-white px-1.5 py-0.5 rounded">Agent Created</span>
+                                                    <span className="text-[9px] font-bold bg-black text-white px-1.5 py-0.5 rounded">{t('Agent Created')}</span>
                                                 )}
                                             </div>
                                             <div className="flex items-center gap-1.5 text-[10px] text-slate-500 mt-0.5">
@@ -120,7 +126,7 @@ export const AutomationsView: React.FC<AutomationsViewProps> = ({ rules, onAddRu
                                         <button
                                             onClick={() => onDeleteRule(rule.id as any)}
                                             className="p-1.5 rounded-lg text-slate-400 hover:text-red-500 hover:bg-red-50 transition-colors border border-transparent hover:border-red-100"
-                                            title="Delete Rule"
+                                            title={t('Delete Rule')}
                                         >
                                             <Trash2 className="w-3.5 h-3.5" />
                                         </button>
@@ -129,12 +135,12 @@ export const AutomationsView: React.FC<AutomationsViewProps> = ({ rules, onAddRu
 
                                 <div className="relative pl-3 border-l-2 border-slate-100 space-y-2">
                                     <div className="flex items-center gap-3">
-                                        <span className="text-[9px] font-bold text-slate-400 uppercase tracking-wider w-8">When</span>
+                                        <span className="text-[9px] font-bold text-slate-400 uppercase tracking-wider w-8">{t('When')}</span>
                                         <span className="bg-slate-50 border border-slate-200 px-2 py-1 rounded-md text-slate-700 font-mono text-[10px] font-medium">{rule.condition}</span>
                                     </div>
                                     <div className="flex items-center gap-3">
-                                        <span className="text-[9px] font-bold text-[#50C913] uppercase tracking-wider w-8">Do</span>
-                                        <span className="bg-[#50C913]/10 border border-[#50C913]/20 px-2 py-1 rounded-md text-black font-mono text-[10px] font-bold flex-1">{rule.action}</span>
+                                        <span className="text-[9px] font-bold text-[#388849] uppercase tracking-wider w-8">{t('Do')}</span>
+                                        <span className="bg-[#388849]/10 border border-[#388849]/20 px-2 py-1 rounded-md text-black font-mono text-[10px] font-bold flex-1">{rule.action}</span>
                                     </div>
                                 </div>
                             </div>
@@ -148,16 +154,16 @@ export const AutomationsView: React.FC<AutomationsViewProps> = ({ rules, onAddRu
                         <div className="flex items-center justify-between mb-6">
                             <h3 className="font-bold text-slate-900 flex items-center gap-2">
                                 <PieChart className="w-4 h-4 text-slate-500" />
-                                Allocations
+                                {t('Allocations')}
                             </h3>
-                            <span className="text-xs font-bold text-slate-500">Total: ${totalBalance.toLocaleString()}</span>
+                            <span className="text-xs font-bold text-slate-500">{t('Total')}: {money(totalBalance)}</span>
                         </div>
 
                         {allocations.length === 0 ? (
                             <div className="py-8 text-center bg-slate-50 rounded-xl border border-slate-100 flex flex-col items-center">
                                 <AlertCircle className="w-8 h-8 text-slate-300 mb-2" />
-                                <p className="text-xs font-bold text-slate-600">No active allocations</p>
-                                <p className="text-[10px] text-slate-400 mt-1 max-w-[150px]">Create rules or connect a bank account to see your funds split here.</p>
+                                <p className="text-xs font-bold text-slate-600">{t('No active allocations')}</p>
+                                <p className="text-[10px] text-slate-400 mt-1 max-w-[150px]">{t('Create rules or connect a bank account to see your funds split here.')}</p>
                             </div>
                         ) : (
                             <div className="space-y-6">
@@ -184,9 +190,9 @@ export const AutomationsView: React.FC<AutomationsViewProps> = ({ rules, onAddRu
                                                 </div>
                                             </div>
                                             <div className="text-right">
-                                                <p className="text-sm font-bold text-slate-900">${alloc.amount.toLocaleString()}</p>
-                                                <button className="text-[10px] font-bold text-[#50C913] opacity-0 group-hover:opacity-100 transition-opacity hover:underline">
-                                                    Withdraw
+                                                <p className="text-sm font-bold text-slate-900">{money(alloc.amount || 0)}</p>
+                                                <button className="text-[10px] font-bold text-[#388849] opacity-0 group-hover:opacity-100 transition-opacity hover:underline">
+                                                    {t('Withdraw')}
                                                 </button>
                                             </div>
                                         </div>
@@ -197,24 +203,24 @@ export const AutomationsView: React.FC<AutomationsViewProps> = ({ rules, onAddRu
 
                         <div className="mt-6 pt-4 border-t border-slate-100">
                             <button className="w-full py-2.5 bg-slate-50 text-slate-600 font-bold text-xs rounded-xl hover:bg-slate-100 hover:text-black transition-colors">
-                                Edit Allocation Rules
+                                {t('Edit Allocation Rules')}
                             </button>
                         </div>
                     </div>
 
                     <div className="bg-white rounded-2xl border border-slate-100 p-5 shadow-sm">
-                        <h3 className="font-bold text-slate-900 mb-4 text-sm">Automation Log</h3>
+                        <h3 className="font-bold text-slate-900 mb-4 text-sm">{t('Automation Log')}</h3>
                         {rules.length === 0 ? (
-                            <div className="text-center py-6 text-slate-400 text-xs">No activity yet.</div>
+                            <div className="text-center py-6 text-slate-400 text-xs">{t('No activity yet.')}</div>
                         ) : (
                             <div className="relative">
                                 <div className="absolute left-1 top-2 bottom-2 w-0.5 bg-slate-100"></div>
                                 <ul className="space-y-4">
                                     <li className="flex gap-3 relative">
-                                        <div className="w-2.5 h-2.5 rounded-full bg-[#50C913] ring-4 ring-white mt-1.5 z-10 shadow-sm"></div>
+                                        <div className="w-2.5 h-2.5 rounded-full bg-[#388849] ring-4 ring-white mt-1.5 z-10 shadow-sm"></div>
                                         <div>
                                             <p className="text-xs font-bold text-slate-800">Rule "{rules[0].name}" Active</p>
-                                            <p className="text-[10px] text-slate-400 mt-0.5">Just now • Trigger: User Action</p>
+                                            <p className="text-[10px] text-slate-400 mt-0.5">{t('Just now • Trigger: User Action')}</p>
                                         </div>
                                     </li>
                                 </ul>
@@ -232,9 +238,9 @@ export const AutomationsView: React.FC<AutomationsViewProps> = ({ rules, onAddRu
                             <div>
                                 <h2 className="text-lg font-bold text-slate-900 flex items-center gap-2">
                                     <Workflow className="w-5 h-5 text-[var(--primary-color)]" />
-                                    New Automation Rule
+                                    {t('New Automation Rule')}
                                 </h2>
-                                <p className="text-xs text-slate-500 mt-0.5">Define logic to automate your financial flows.</p>
+                                <p className="text-xs text-slate-500 mt-0.5">{t('Define logic to automate your financial flows.')}</p>
                             </div>
                             <button
                                 onClick={() => setIsModalOpen(false)}
@@ -246,24 +252,24 @@ export const AutomationsView: React.FC<AutomationsViewProps> = ({ rules, onAddRu
 
                         <div className="p-6 overflow-y-auto">
                             <div className="mb-6">
-                                <h3 className="text-xs font-bold text-slate-500 uppercase tracking-wider mb-3">Quick Templates</h3>
+                                <h3 className="text-xs font-bold text-slate-500 uppercase tracking-wider mb-3">{t('Quick Templates')}</h3>
                                 <div className="grid grid-cols-1 gap-2">
                                     {templates.map((t, i) => (
                                         <button
                                             key={i}
                                             onClick={() => applyTemplate(t)}
-                                            className="flex items-center justify-between p-3 rounded-xl border border-slate-200 hover:border-[#50C913] hover:bg-[#50C913]/5 transition-all group text-left"
+                                            className="flex items-center justify-between p-3 rounded-xl border border-slate-200 hover:border-[#388849] hover:bg-[#388849]/5 transition-all group text-left"
                                         >
                                             <div className="flex items-center gap-3">
-                                                <div className="p-2 bg-white rounded-lg border border-slate-100 group-hover:border-[#50C913]/20 shadow-sm">
-                                                    <Sparkles className="w-4 h-4 text-slate-400 group-hover:text-[#50C913]" />
+                                                <div className="p-2 bg-white rounded-lg border border-slate-100 group-hover:border-[#388849]/20 shadow-sm">
+                                                    <Sparkles className="w-4 h-4 text-slate-400 group-hover:text-[#388849]" />
                                                 </div>
                                                 <div>
                                                     <p className="text-xs font-bold text-slate-900">{t.name}</p>
                                                     <p className="text-[10px] text-slate-500">{t.condition} → {t.action}</p>
                                                 </div>
                                             </div>
-                                            <ArrowRight className="w-4 h-4 text-slate-300 group-hover:text-[#50C913] group-hover:translate-x-1 transition-all" />
+                                            <ArrowRight className="w-4 h-4 text-slate-300 group-hover:text-[#388849] group-hover:translate-x-1 transition-all" />
                                         </button>
                                     ))}
                                 </div>
@@ -271,7 +277,7 @@ export const AutomationsView: React.FC<AutomationsViewProps> = ({ rules, onAddRu
 
                             <div className="space-y-4">
                                 <div className="space-y-2">
-                                    <label className="text-xs font-bold text-slate-500 uppercase">Rule Name</label>
+                                    <label className="text-xs font-bold text-slate-500 uppercase">{t('Rule Name')}</label>
                                     <input
                                         type="text"
                                         placeholder="e.g. Monthly Savings"
@@ -282,7 +288,7 @@ export const AutomationsView: React.FC<AutomationsViewProps> = ({ rules, onAddRu
                                 </div>
 
                                 <div className="space-y-2">
-                                    <label className="text-xs font-bold text-slate-500 uppercase">Trigger Condition (When)</label>
+                                    <label className="text-xs font-bold text-slate-500 uppercase">{t('Trigger Condition (When)')}</label>
                                     <div className="relative">
                                         <input
                                             type="text"
@@ -296,7 +302,7 @@ export const AutomationsView: React.FC<AutomationsViewProps> = ({ rules, onAddRu
                                 </div>
 
                                 <div className="space-y-2">
-                                    <label className="text-xs font-bold text-slate-500 uppercase">Action (Do)</label>
+                                    <label className="text-xs font-bold text-slate-500 uppercase">{t('Action (Do)')}</label>
                                     <div className="relative">
                                         <input
                                             type="text"
@@ -316,7 +322,7 @@ export const AutomationsView: React.FC<AutomationsViewProps> = ({ rules, onAddRu
                                 onClick={() => setIsModalOpen(false)}
                                 className="px-5 py-2.5 bg-white border border-slate-200 text-slate-700 font-bold text-xs rounded-xl hover:bg-slate-50 transition-colors"
                             >
-                                Cancel
+                                {t('Cancel')}
                             </button>
                             <button
                                 onClick={handleCreateRule}

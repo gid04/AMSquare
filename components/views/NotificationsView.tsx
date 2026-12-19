@@ -5,6 +5,8 @@ import { api } from '../../convex/_generated/api';
 import { getSessionToken } from '../../utils/session';
 import { Mail, Inbox, Bell, CheckCircle2, AlertCircle, Share2, Sparkles, X, ChevronRight, FileText, Send, Paperclip, Search, Plus, MoreHorizontal, Trash2, MailOpen, Eye, ArrowDownUp, Calendar, PieChart, ArrowRight, Plug } from 'lucide-react';
 import { UserData, Notification, View } from '../../types';
+import { currencyLabel, formatMoney } from '../../convex/lib/currency';
+import { useI18n } from '../../utils/i18n';
 
 interface NotificationsViewProps {
     userData?: UserData;
@@ -34,6 +36,10 @@ interface ExternalMessage {
 }
 
 export const NotificationsView: React.FC<NotificationsViewProps> = ({ userData, notifications, setNotifications, onNavigate }) => {
+    const { t, locale } = useI18n();
+    const currency = userData?.currency || 'USD';
+    const money = (n: number) => formatMoney(Number(n) || 0, currency, locale);
+
     const [activeTab, setActiveTab] = useState<'inbox' | 'outbox'>('inbox');
     const [selectedEmail, setSelectedEmail] = useState<ExternalMessage | null>(null);
     const [isAgentWorking, setIsAgentWorking] = useState(false);
@@ -205,8 +211,8 @@ export const NotificationsView: React.FC<NotificationsViewProps> = ({ userData, 
         <div className="h-full flex flex-col animate-fade-in relative pb-5" onClick={() => setActiveActionMenu(null)}>
             <div className="flex justify-between items-end mb-6 shrink-0">
                 <div>
-                    <h1 className="text-2xl font-bold text-slate-900 tracking-tight">Notification Center</h1>
-                    <p className="text-slate-500 text-sm mt-1">Manage internal alerts and external communications.</p>
+                    <h1 className="text-2xl font-bold text-slate-900 tracking-tight">{t('Notification Center')}</h1>
+                    <p className="text-slate-500 text-sm mt-1">{t('Manage internal alerts and external communications.')}</p>
                 </div>
                 <div className="flex p-1 bg-white border border-slate-200 rounded-xl shadow-sm">
                     <div className="flex flex-col items-center">
@@ -215,7 +221,7 @@ export const NotificationsView: React.FC<NotificationsViewProps> = ({ userData, 
                                 onClick={handleMarkAllRead}
                                 className="text-[10px] font-bold text-slate-400 hover:text-black mb-1 transition-colors"
                             >
-                                Mark all as read
+                                {t('Mark all as read')}
                             </button>
                         )}
                         <div className="flex gap-1">
@@ -223,13 +229,13 @@ export const NotificationsView: React.FC<NotificationsViewProps> = ({ userData, 
                                 onClick={() => { setActiveTab('inbox'); setSelectedEmail(null); }}
                                 className={`px-6 py-2 rounded-lg text-sm font-bold transition-all flex items-center gap-2 ${activeTab === 'inbox' ? 'bg-[var(--primary-color)] text-black shadow-sm' : 'text-slate-500 hover:text-black hover:bg-slate-50'}`}
                             >
-                                <Bell className="w-4 h-4" /> Inbox <span className="bg-black text-white px-1.5 py-0.5 rounded-full text-[10px]">{notifications.filter(n => !n.read).length}</span>
+                                <Bell className="w-4 h-4" /> {t('Inbox')} <span className="bg-black text-white px-1.5 py-0.5 rounded-full text-[10px]">{notifications.filter(n => !n.read).length}</span>
                             </button>
                             <button
                                 onClick={() => setActiveTab('outbox')}
                                 className={`px-6 py-2 rounded-lg text-sm font-bold transition-all flex items-center gap-2 ${activeTab === 'outbox' ? 'bg-[var(--primary-color)] text-black shadow-sm' : 'text-slate-500 hover:text-black hover:bg-slate-50'}`}
                             >
-                                <Mail className="w-4 h-4" /> Outbox <span className="bg-slate-200 text-slate-600 px-1.5 py-0.5 rounded-full text-[10px]">{emails.filter(e => !e.read).length}</span>
+                                <Mail className="w-4 h-4" /> {t('Outbox')} <span className="bg-slate-200 text-slate-600 px-1.5 py-0.5 rounded-full text-[10px]">{emails.filter(e => !e.read).length}</span>
                             </button>
                         </div>
                     </div>
@@ -244,7 +250,7 @@ export const NotificationsView: React.FC<NotificationsViewProps> = ({ userData, 
                             {notifications.length === 0 ? (
                                 <div className="flex flex-col items-center justify-center h-full text-center text-slate-400 p-8">
                                     <Bell className="w-12 h-12 text-slate-200 mb-4" />
-                                    <p>You're all caught up!</p>
+                                    <p>{t('You\'re all caught up!')}</p>
                                 </div>
                             ) : (
                                 notifications.map((notif: any) => (
@@ -292,9 +298,9 @@ export const NotificationsView: React.FC<NotificationsViewProps> = ({ userData, 
                                 <div className="w-20 h-20 bg-slate-50 rounded-full flex items-center justify-center mb-6 border border-slate-100">
                                     <Plug className="w-10 h-10 text-slate-300" />
                                 </div>
-                                <h2 className="text-xl font-bold text-slate-900 mb-2">Connect your inbox</h2>
+                                <h2 className="text-xl font-bold text-slate-900 mb-2">{t('Connect your inbox')}</h2>
                                 <p className="text-slate-500 text-sm max-w-sm mb-8 leading-relaxed">
-                                    Gmail and Outlook connections are coming soon. Once connected, the agent will help with drafts and invoices from your inbox.
+                                    {t('Gmail and Outlook connections are coming soon. Once connected, the agent will help with drafts and invoices from your inbox.')}
                                 </p>
                                 <div className="flex flex-col gap-3 w-full max-w-xs">
                                     <button
@@ -305,7 +311,7 @@ export const NotificationsView: React.FC<NotificationsViewProps> = ({ userData, 
                                         {isConnecting === 'gmail' ? <div className="w-4 h-4 border-2 border-slate-400 border-t-transparent rounded-full animate-spin"></div> : (
                                             <>
                                                 <Mail className="w-4 h-4 text-red-500" />
-                                                <span>Gmail (coming soon)</span>
+                                                <span>{t('Gmail (coming soon)')}</span>
                                             </>
                                         )}
                                     </button>
@@ -317,7 +323,7 @@ export const NotificationsView: React.FC<NotificationsViewProps> = ({ userData, 
                                         {isConnecting === 'outlook' ? <div className="w-4 h-4 border-2 border-slate-400 border-t-transparent rounded-full animate-spin"></div> : (
                                             <>
                                                 <Mail className="w-4 h-4 text-blue-500" />
-                                                <span>Outlook (coming soon)</span>
+                                                <span>{t('Outlook (coming soon)')}</span>
                                             </>
                                         )}
                                     </button>
@@ -332,7 +338,7 @@ export const NotificationsView: React.FC<NotificationsViewProps> = ({ userData, 
                                         <Search className="absolute left-4 top-1/2 -translate-y-1/2 w-4 h-4 text-slate-400" />
                                         <input
                                             type="text"
-                                            placeholder="Search by sender, subject or #tags..."
+                                            placeholder={t('Search by sender, subject or #tags...')}
                                             value={outboxSearch}
                                             onChange={(e) => setOutboxSearch(e.target.value)}
                                             className="w-full pl-10 pr-4 py-3 rounded-xl border border-slate-200 text-sm focus:outline-none focus:ring-1 focus:ring-[var(--primary-color)] bg-white shadow-sm transition-all text-slate-900 placeholder:text-slate-400"
@@ -346,7 +352,7 @@ export const NotificationsView: React.FC<NotificationsViewProps> = ({ userData, 
                                                 onClick={() => setSourceFilter('all')}
                                                 className={`px-3 py-1.5 rounded-lg text-xs font-bold transition-all ${sourceFilter === 'all' ? 'bg-slate-100 text-slate-900' : 'text-slate-500 hover:text-slate-700'}`}
                                             >
-                                                All
+                                                {t('All')}
                                             </button>
                                             <button
                                                 onClick={() => setSourceFilter('gmail')}
@@ -377,7 +383,7 @@ export const NotificationsView: React.FC<NotificationsViewProps> = ({ userData, 
                                     {filteredEmails.length === 0 ? (
                                         <div className="flex flex-col items-center justify-center h-full p-8 text-center text-slate-400 text-sm">
                                             <Inbox className="w-12 h-12 text-slate-200 mb-4" />
-                                            <p>No messages found.</p>
+                                            <p>{t('No messages found.')}</p>
                                         </div>
                                     ) : (
                                         filteredEmails.map(email => (
@@ -416,12 +422,12 @@ export const NotificationsView: React.FC<NotificationsViewProps> = ({ userData, 
                                                                 </button>
                                                                 <button onClick={(e) => handleSummarize(e, email.id)} className="w-full px-4 py-2.5 text-left text-xs font-bold text-slate-700 hover:bg-slate-50 flex items-center gap-2">
                                                                     <Sparkles className="w-3.5 h-3.5 text-[var(--primary-color)]" />
-                                                                    Summarize with Agent
+                                                                    {t('Summarize with Agent')}
                                                                 </button>
                                                                 <div className="h-px bg-slate-100 my-1"></div>
                                                                 <button onClick={(e) => handleDelete(e, email.id)} className="w-full px-4 py-2.5 text-left text-xs font-bold text-red-600 hover:bg-red-50 flex items-center gap-2">
                                                                     <Trash2 className="w-3.5 h-3.5" />
-                                                                    Delete Message
+                                                                    {t('Delete Message')}
                                                                 </button>
                                                             </div>
                                                         )}
@@ -446,7 +452,7 @@ export const NotificationsView: React.FC<NotificationsViewProps> = ({ userData, 
                                                     {email.agentAction && (
                                                         <div className="mt-2 inline-flex items-center gap-1.5 text-[10px] font-bold text-[var(--primary-color)] bg-[var(--primary-color)]/5 px-2 py-0.5 rounded border border-[var(--primary-color)]/10">
                                                             <Sparkles className="w-3 h-3" />
-                                                            Agent Action Available
+                                                            {t('Agent Action Available')}
                                                         </div>
                                                     )}
                                                 </div>
@@ -506,7 +512,7 @@ export const NotificationsView: React.FC<NotificationsViewProps> = ({ userData, 
                                 <div className="bg-black/5 rounded-2xl p-4 border border-black/10">
                                     <div className="flex items-center gap-2 mb-3">
                                         <Sparkles className="w-4 h-4 text-[var(--primary-color)] fill-[var(--primary-color)]" />
-                                        <span className="text-xs font-bold text-black uppercase tracking-wider">Agent Suggested Action</span>
+                                        <span className="text-xs font-bold text-black uppercase tracking-wider">{t('Agent Suggested Action')}</span>
                                     </div>
 
                                     {/* Action Content */}
@@ -529,8 +535,8 @@ export const NotificationsView: React.FC<NotificationsViewProps> = ({ userData, 
 
                                             {agentResult.type === 'invoice' && (
                                                 <div className="flex justify-between items-center text-sm mb-4">
-                                                    <span className="text-slate-600">Total Amount</span>
-                                                    <span className="font-bold text-slate-900">${agentResult.total.toLocaleString()}</span>
+                                                    <span className="text-slate-600">{t('Total Amount')}</span>
+                                                    <span className="font-bold text-slate-900">{money(agentResult.total || 0)}</span>
                                                 </div>
                                             )}
 
@@ -548,8 +554,8 @@ export const NotificationsView: React.FC<NotificationsViewProps> = ({ userData, 
 
                                             {agentResult.type === 'invoice' && (
                                                 <div className="flex gap-2">
-                                                    <button className="flex-1 bg-black text-white text-xs font-bold py-2 rounded-lg hover:opacity-90">Send Invoice</button>
-                                                    <button className="flex-1 bg-white border border-slate-200 text-slate-700 text-xs font-bold py-2 rounded-lg hover:bg-slate-50">Edit</button>
+                                                    <button className="flex-1 bg-black text-white text-xs font-bold py-2 rounded-lg hover:opacity-90">{t('Send Invoice')}</button>
+                                                    <button className="flex-1 bg-white border border-slate-200 text-slate-700 text-xs font-bold py-2 rounded-lg hover:bg-slate-50">{t('Edit')}</button>
                                                 </div>
                                             )}
                                         </div>
@@ -584,7 +590,7 @@ export const NotificationsView: React.FC<NotificationsViewProps> = ({ userData, 
                         <div className="p-4 border-t border-slate-100 bg-white">
                             <div className="relative">
                                 <textarea
-                                    placeholder="Type your reply..."
+                                    placeholder={t('Type your reply...')}
                                     className="w-full pl-4 pr-12 py-3 bg-white rounded-xl border border-slate-200 focus:outline-none focus:ring-1 focus:ring-black text-sm resize-none h-20 placeholder:text-slate-400"
                                 />
                                 <div className="absolute right-2 bottom-2 flex gap-1">

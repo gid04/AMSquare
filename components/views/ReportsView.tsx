@@ -2,6 +2,7 @@ import React, { useState, useEffect } from 'react';
 import { generateBusinessReport } from '../../services/agentService';
 import { FileText, Download, Loader2, RefreshCw, Copy, Check, MapPin, Layers, Printer, Sparkles, Calendar, ArrowRight, History, Inbox } from 'lucide-react';
 import { UserData } from '../../types';
+import { useI18n } from '../../utils/i18n';
 
 interface ReportsViewProps {
   userData?: UserData;
@@ -22,6 +23,7 @@ const getRelativeDate = (days: number) => {
 };
 
 export const ReportsView: React.FC<ReportsViewProps> = ({ userData }) => {
+  const { t } = useI18n();
   const [topic, setTopic] = useState('');
   const [location, setLocation] = useState(userData?.location || 'North America (HQ)');
   const [reportType, setReportType] = useState('Executive Summary');
@@ -94,44 +96,44 @@ export const ReportsView: React.FC<ReportsViewProps> = ({ userData }) => {
   return (
     <div className="w-full space-y-8 animate-fade-in pb-10">
       <div className="space-y-1">
-        <h1 className="text-2xl font-bold text-slate-900 tracking-tight">Reports</h1>
-        <p className="text-slate-500 text-sm">Generate location-aware financial audits, forecasts, and executive summaries.</p>
+        <h1 className="text-2xl font-bold text-slate-900 tracking-tight">{t('Reports')}</h1>
+        <p className="text-slate-500 text-sm">{t('Generate location-aware financial audits, forecasts, and executive summaries.')}</p>
       </div>
 
       {/* Parameters Form - Full Width */}
       <div className="bg-white p-6 rounded-2xl border border-slate-100 shadow-xl shadow-slate-200/50 space-y-6 w-full">
         <div className="grid grid-cols-1 md:grid-cols-2 gap-6">
           <div className="space-y-2">
-            <label className="block text-xs font-bold text-slate-500 uppercase tracking-wider">Location Context</label>
+            <label className="block text-xs font-bold text-slate-500 uppercase tracking-wider">{t('Location Context')}</label>
             <div className="relative group">
-              <MapPin className="absolute left-4 top-1/2 -translate-y-1/2 w-4 h-4 text-slate-400 group-focus-within:text-[#50C913] transition-colors" />
+              <MapPin className="absolute left-4 top-1/2 -translate-y-1/2 w-4 h-4 text-slate-400 group-focus-within:text-[#388849] transition-colors" />
               <select
                 value={location}
                 onChange={(e) => setLocation(e.target.value)}
                 className="w-full pl-11 pr-4 py-3 rounded-xl border border-slate-200 text-slate-700 font-medium focus:outline-none focus:ring-1 focus:ring-slate-300 appearance-none bg-white shadow-sm transition-all cursor-pointer"
               >
                 <option>{userData?.location || 'North America (HQ)'}</option>
-                <option>European Union (Branch)</option>
-                <option>Asia Pacific (Remote)</option>
-                <option>Global Consolidated</option>
+                <option>{t('European Union (Branch)')}</option>
+                <option>{t('Asia Pacific (Remote)')}</option>
+                <option>{t('Global Consolidated')}</option>
               </select>
             </div>
           </div>
 
           <div className="space-y-2">
-            <label className="block text-xs font-bold text-slate-500 uppercase tracking-wider">Report Type</label>
+            <label className="block text-xs font-bold text-slate-500 uppercase tracking-wider">{t('Report Type')}</label>
             <div className="relative group">
-              <Layers className="absolute left-4 top-1/2 -translate-y-1/2 w-4 h-4 text-slate-400 group-focus-within:text-[#50C913] transition-colors" />
+              <Layers className="absolute left-4 top-1/2 -translate-y-1/2 w-4 h-4 text-slate-400 group-focus-within:text-[#388849] transition-colors" />
               <select
                 value={reportType}
                 onChange={(e) => setReportType(e.target.value)}
                 className="w-full pl-11 pr-4 py-3 rounded-xl border border-slate-200 text-slate-700 font-medium focus:outline-none focus:ring-1 focus:ring-slate-300 appearance-none bg-white shadow-sm transition-all cursor-pointer"
               >
-                <option>Executive Summary</option>
-                <option>Detailed Financial Audit</option>
-                <option>Risk Assessment & Compliance</option>
-                <option>Revenue Forecast & Projection</option>
-                <option>Expense Optimization Strategy</option>
+                <option>{t('Executive Summary')}</option>
+                <option>{t('Detailed Financial Audit')}</option>
+                <option>{t('Risk Assessment & Compliance')}</option>
+                <option>{t('Revenue Forecast & Projection')}</option>
+                <option>{t('Expense Optimization Strategy')}</option>
               </select>
             </div>
           </div>
@@ -139,7 +141,7 @@ export const ReportsView: React.FC<ReportsViewProps> = ({ userData }) => {
 
         <div className="space-y-2">
           <label className="block text-xs font-bold text-slate-500 uppercase tracking-wider">
-            Query
+            {t('Query')}
           </label>
           <div className="flex flex-col sm:flex-row gap-3">
             <input
@@ -153,10 +155,10 @@ export const ReportsView: React.FC<ReportsViewProps> = ({ userData }) => {
             <button
               onClick={() => handleGenerate()}
               disabled={isGenerating || !topic.trim()}
-              className="bg-[#50C913] hover:bg-[#44ab10] text-black px-6 py-3 rounded-xl font-bold flex items-center justify-center gap-2 disabled:opacity-50 transition-all shadow-lg shadow-[#50C913]/20 active:scale-95 whitespace-nowrap"
+              className="bg-[#388849] hover:bg-[#2f7440] text-white px-6 py-3 rounded-xl font-bold flex items-center justify-center gap-2 disabled:opacity-50 transition-all shadow-lg shadow-[#388849]/20 active:scale-95 whitespace-nowrap"
             >
               {isGenerating ? <Loader2 className="w-5 h-5 animate-spin" /> : <RefreshCw className="w-5 h-5" />}
-              Generate
+              {t('Generate')}
             </button>
           </div>
         </div>
@@ -165,10 +167,10 @@ export const ReportsView: React.FC<ReportsViewProps> = ({ userData }) => {
       {isGenerating && (
         <div className="flex flex-col items-center justify-center py-24 text-slate-400 animate-fade-in bg-white rounded-2xl border border-slate-100 shadow-sm">
           <div className="relative">
-            <div className="w-16 h-16 rounded-full border-4 border-[#50C913]/20 border-t-[#50C913] animate-spin mb-4"></div>
+            <div className="w-16 h-16 rounded-full border-4 border-[#388849]/20 border-t-[#388849] animate-spin mb-4"></div>
           </div>
-          <p className="font-semibold text-slate-700 text-lg">Analyzing financial ledger...</p>
-          <p className="text-sm text-slate-400 mt-2">Correlating data with regional compliance laws</p>
+          <p className="font-semibold text-slate-700 text-lg">{t('Analyzing financial ledger...')}</p>
+          <p className="text-sm text-slate-400 mt-2">{t('Correlating data with regional compliance laws')}</p>
         </div>
       )}
 
@@ -177,7 +179,7 @@ export const ReportsView: React.FC<ReportsViewProps> = ({ userData }) => {
           <div className="bg-slate-50/50 border-b border-slate-100 px-6 py-4 flex justify-between items-center backdrop-blur-sm sticky top-0 z-10">
             <div className="flex items-center gap-3">
               <div className="p-2 bg-white border border-slate-200 rounded-lg shadow-sm">
-                <FileText className="w-4 h-4 text-[#50C913]" />
+                <FileText className="w-4 h-4 text-[#388849]" />
               </div>
               <div>
                 <span className="font-bold text-slate-800 block text-sm">{reportType}</span>
@@ -189,12 +191,12 @@ export const ReportsView: React.FC<ReportsViewProps> = ({ userData }) => {
                 onClick={copyToClipboard}
                 className="p-2 hover:bg-white rounded-lg border border-transparent hover:border-slate-200 text-slate-500 hover:text-black transition-all active:scale-95"
               >
-                {copied ? <Check className="w-4 h-4 text-[#50C913]" /> : <Copy className="w-4 h-4" />}
+                {copied ? <Check className="w-4 h-4 text-[#388849]" /> : <Copy className="w-4 h-4" />}
               </button>
               <button className="p-2 hover:bg-white rounded-lg border border-transparent hover:border-slate-200 text-slate-500 hover:text-black transition-all active:scale-95">
                 <Printer className="w-4 h-4" />
               </button>
-              <button className="p-2 bg-[#50C913] hover:bg-[#44ab10] text-black rounded-lg shadow-md shadow-[#50C913]/20 transition-all active:scale-95">
+              <button className="p-2 bg-[#388849] hover:bg-[#2f7440] text-white rounded-lg shadow-md shadow-[#388849]/20 transition-all active:scale-95">
                 <Download className="w-4 h-4" />
               </button>
             </div>
@@ -212,17 +214,17 @@ export const ReportsView: React.FC<ReportsViewProps> = ({ userData }) => {
         <div className="space-y-4">
           <div className="flex items-center gap-2 px-1">
             <Sparkles className="w-4 h-4 text-[var(--primary-color)] fill-[var(--primary-color)]" />
-            <h3 className="font-bold text-slate-900 text-sm uppercase tracking-wide">Agent Smart Suggestions</h3>
+            <h3 className="font-bold text-slate-900 text-sm uppercase tracking-wide">{t('Agent Smart Suggestions')}</h3>
           </div>
           <div className="grid grid-cols-1 md:grid-cols-3 gap-4">
             {suggestions.map((sug, i) => (
               <button
                 key={i}
                 onClick={() => handleGenerate(sug.title, sug.type)}
-                className="bg-white p-5 rounded-2xl border border-slate-100 shadow-sm hover:shadow-md hover:border-[#50C913] transition-all text-left group flex flex-col h-full"
+                className="bg-white p-5 rounded-2xl border border-slate-100 shadow-sm hover:shadow-md hover:border-[#388849] transition-all text-left group flex flex-col h-full"
               >
                 <div className="flex items-center justify-between mb-3 w-full">
-                  <div className="p-2 bg-slate-50 rounded-lg group-hover:bg-[#50C913]/10 text-slate-500 group-hover:text-black transition-colors">
+                  <div className="p-2 bg-slate-50 rounded-lg group-hover:bg-[#388849]/10 text-slate-500 group-hover:text-black transition-colors">
                     <sug.icon className="w-4 h-4" />
                   </div>
                   <span className="text-[10px] font-bold text-slate-400 uppercase">{sug.type}</span>
@@ -243,17 +245,17 @@ export const ReportsView: React.FC<ReportsViewProps> = ({ userData }) => {
         <div className="space-y-4 pt-4">
           <div className="flex items-center gap-2 px-1">
             <History className="w-4 h-4 text-slate-400" />
-            <h3 className="font-bold text-slate-900 text-sm uppercase tracking-wide">Report History</h3>
+            <h3 className="font-bold text-slate-900 text-sm uppercase tracking-wide">{t('Report History')}</h3>
           </div>
           <div className="bg-white rounded-2xl border border-slate-100 overflow-hidden shadow-sm">
             <div className="overflow-x-auto">
               <table className="w-full text-left text-sm text-slate-600">
                 <thead className="bg-slate-50/50 text-slate-500 font-semibold border-b border-slate-100">
                   <tr>
-                    <th className="px-6 py-4 font-medium uppercase text-[10px] tracking-wider">Report Title</th>
-                    <th className="px-6 py-4 font-medium uppercase text-[10px] tracking-wider">Type</th>
-                    <th className="px-6 py-4 font-medium uppercase text-[10px] tracking-wider">Location</th>
-                    <th className="px-6 py-4 font-medium uppercase text-[10px] tracking-wider">Date</th>
+                    <th className="px-6 py-4 font-medium uppercase text-[10px] tracking-wider">{t('Report Title')}</th>
+                    <th className="px-6 py-4 font-medium uppercase text-[10px] tracking-wider">{t('Type')}</th>
+                    <th className="px-6 py-4 font-medium uppercase text-[10px] tracking-wider">{t('Location')}</th>
+                    <th className="px-6 py-4 font-medium uppercase text-[10px] tracking-wider">{t('Date')}</th>
                     <th className="px-6 py-4 text-right"></th>
                   </tr>
                 </thead>
@@ -276,14 +278,14 @@ export const ReportsView: React.FC<ReportsViewProps> = ({ userData }) => {
                       <td className="px-6 py-4 text-xs">{item.location}</td>
                       <td className="px-6 py-4 text-xs font-mono text-slate-500">{item.date}</td>
                       <td className="px-6 py-4 text-right">
-                        <button className="text-xs font-bold text-[var(--primary-color)] hover:text-black transition-colors opacity-0 group-hover:opacity-100">View</button>
+                        <button className="text-xs font-bold text-[var(--primary-color)] hover:text-black transition-colors opacity-0 group-hover:opacity-100">{t('View')}</button>
                       </td>
                     </tr>
                   )) : (
                     <tr>
                       <td colSpan={5} className="p-12 text-center text-slate-400">
                         <Inbox className="w-8 h-8 mx-auto mb-2 opacity-50" />
-                        <p className="text-sm">No reports generated yet.</p>
+                        <p className="text-sm">{t('No reports generated yet.')}</p>
                       </td>
                     </tr>
                   )}

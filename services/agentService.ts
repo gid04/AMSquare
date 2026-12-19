@@ -10,9 +10,10 @@ interface AgentConfig {
   name?: string;
   personality?: string;
   model?: string; // 'Flash' (quick) or 'Pro' (deeper analysis)
+  language?: string; // The app language; Ralph answers in it unless spoken to in another
 }
 
-type HistoryEntry = { role: 'user' | 'assistant'; content: AgentMessageInput };
+export type HistoryEntry = { role: 'user' | 'assistant'; content: AgentMessageInput };
 
 export interface AgentChat {
   sendMessage(args: { message: AgentMessageInput }): Promise<{ text: string }>;
@@ -58,18 +59,21 @@ const withoutAttachments = (content: AgentMessageInput): AgentMessageInput => {
 /**
  * Creates a chat session with the AMSquare Enterprise Financial Agent.
  */
-export const createAnalystChat = (config?: AgentConfig): AgentChat => {
-  const history: HistoryEntry[] = [];
+export const createAnalystChat = (config?: AgentConfig, earlier: HistoryEntry[] = []): AgentChat => {
+  // A saved conversation carries on where it stopped: Ralph sees what was said before.
+  const history: HistoryEntry[] = [...earlier];
   const agent = {
     name: config?.name,
     personality: config?.personality,
     model: config?.model,
+    language: config?.language,
   };
 
   const stream = async (message: AgentMessageInput): Promise<AsyncIterable<AgentChunk>> => {
     const messages = [...history, { role: 'user' as const, content: message }];
     const res = await postAgent({ kind: 'chat', agent, messages });
     return (async function* () {
+      // A user turn only goes into history once it was answered, so a failed send can be retried.
       let full = '';
       for await (const text of readText(res)) {
         full += text;

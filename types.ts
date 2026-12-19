@@ -69,6 +69,9 @@ export interface UserData {
   accessLevel?: 'Admin' | 'Manager' | 'Editor' | 'Viewer' | 'Investor';
   mainUserId?: string; // For staff members
   activeBusinessId?: string; // The business currently open (one login can hold several)
+  currency?: string; // ISO code the active business's amounts are shown in
+  kontarPlatformFeed?: boolean; // This business is Kontar itself, linked to Kontar's platform figures
+  kontarSource?: boolean; // This business is a merchant's Kontar shop, synced from Kontar
   hasConnectedBank?: boolean;
   completedRequirements?: string[]; // Track IDs of completed onboarding tasks
   // New Settings Fields
