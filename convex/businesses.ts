@@ -2,6 +2,7 @@ import { v } from "convex/values";
 import { internalMutation, mutation, query, MutationCtx } from "./_generated/server";
 import { Doc, Id } from "./_generated/dataModel";
 import { activeBusinessOf, requireUser } from "./lib/session";
+import { hierarchyProblem, kindOf } from "./lib/hierarchy";
 
 const kind = v.optional(v.union(
     v.literal("Holding"),
@@ -141,7 +142,9 @@ export const create = mutation({
         if (!name.trim()) throw new Error("Please give the business a name.");
         // Older accounts get their first business before adding another.
         if (!(await activeBusinessOf(ctx, user))) await migrateOwner(ctx, user);
-        if (rest.parentId) await requireOwnedBusiness(ctx, user, rest.parentId);
+        const parent = rest.parentId ? await requireOwnedBusiness(ctx, user, rest.parentId) : null;
+        const problem = hierarchyProblem(kindOf(rest.kind), parent ? kindOf(parent.kind) : null);
+        if (problem) throw new Error(problem);
 
         const businessId = await ctx.db.insert("businesses", {
             ...rest,
@@ -171,6 +174,7 @@ export const switchTo = mutation({
 });
 
 // Rename a business, change its kind, or move it under another business.
+// The new arrangement must follow the rules in lib/hierarchy.ts, for the business and the ones under it.
 export const update = mutation({
     args: {
         sessionToken: v.string(),
@@ -183,15 +187,17 @@ export const update = mutation({
     handler: async (ctx, args) => {
         const user = await requireUser(ctx, args.sessionToken);
         requireOwner(user);
-        await requireOwnedBusiness(ctx, user, args.businessId);
+        const business = await requireOwnedBusiness(ctx, user, args.businessId);
         const patch: Partial<Doc<"businesses">> = { updatedAt: Date.now() };
         if (args.name !== undefined) {
             if (!args.name.trim()) throw new Error("Please give the business a name.");
             patch.name = args.name.trim();
         }
         if (args.kind !== undefined) patch.kind = args.kind;
+
+        let parentId = business.parentId;
         if (args.parentId === null) {
-            patch.parentId = undefined;
+            parentId = undefined;
         } else if (args.parentId !== undefined) {
             // Walk up from the new parent; reaching this business would make a loop.
             let cursor: Id<"businesses"> | undefined = args.parentId;
@@ -199,7 +205,22 @@ export const update = mutation({
                 if (cursor === args.businessId) throw new Error("A business can't sit under itself.");
                 cursor = (await requireOwnedBusiness(ctx, user, cursor)).parentId;
             }
-            patch.parentId = args.parentId;
+            parentId = args.parentId;
+        }
+        if (args.parentId !== undefined) patch.parentId = parentId;
+
+        if (args.kind !== undefined || args.parentId !== undefined) {
+            const parent = parentId ? await ctx.db.get(parentId) : null;
+            const children = await ctx.db
+                .query("businesses")
+                .withIndex("by_parent", (q) => q.eq("parentId", args.businessId))
+                .collect();
+            const problem = hierarchyProblem(
+                kindOf(args.kind ?? business.kind),
+                parent ? kindOf(parent.kind) : null,
+                children.map((c) => kindOf(c.kind))
+            );
+            if (problem) throw new Error(problem);
         }
         await ctx.db.patch(args.businessId, patch);
         return { success: true };

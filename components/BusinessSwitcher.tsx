@@ -1,20 +1,14 @@
 import React, { useEffect, useMemo, useRef, useState } from 'react';
 import { createPortal } from 'react-dom';
 import { useMutation, useQuery } from 'convex/react';
-import { Building2, Check, LayoutGrid, ChevronDown, ChevronsUpDown, GitBranch, Handshake, Landmark, Link2, Loader2, MapPin, Plus, X } from 'lucide-react';
+import { Check, LayoutGrid, ChevronDown, ChevronsUpDown, Link2, Loader2, MapPin, Plus, X } from 'lucide-react';
+import { KINDS, Kind, PARENT_LABEL, BusinessRow as Row, toTree } from './businessKinds';
+import { KIND_RULES, canSitUnder, kindOf } from '../convex/lib/hierarchy';
 import { useConnectKontar } from './KontarPanel';
 import { api } from '../convex/_generated/api';
 import { getSessionToken } from '../utils/session';
 import { useI18n } from '../utils/i18n';
 import { KontarMark } from './KontarMark';
-
-type Kind = 'Holding' | 'Branch' | 'Business' | 'Client';
-const KINDS: { kind: Kind; hint: string; icon: React.FC<{ className?: string }> }[] = [
-  { kind: 'Business', hint: 'A company you run', icon: Building2 },
-  { kind: 'Holding', hint: 'Owns other businesses', icon: Landmark },
-  { kind: 'Branch', hint: 'A division of a holding', icon: GitBranch },
-  { kind: 'Client', hint: 'Work you do for someone', icon: Handshake },
-];
 
 const inputClass =
   'mt-1.5 w-full rounded-xl border border-slate-200 px-3 py-2.5 text-sm text-slate-900 placeholder:text-slate-400 focus:outline-none focus:border-slate-400 focus:ring-4 focus:ring-slate-900/5';
@@ -26,35 +20,6 @@ interface BusinessSwitcherProps {
   onAll?: () => void;
   onSwitched?: () => void;
 }
-
-interface Row {
-  _id: string;
-  name: string;
-  kind: string;
-  parentId?: string;
-  isActive: boolean;
-  kontar?: 'platform' | 'shop' | null;
-  depth: number;
-}
-
-// Order businesses as a tree: each parent followed by the businesses under it.
-const toTree = (items: Omit<Row, 'depth'>[]): Row[] => {
-  const ids = new Set(items.map((b) => b._id));
-  const children = new Map<string, Omit<Row, 'depth'>[]>();
-  for (const b of items) {
-    const key = b.parentId && ids.has(b.parentId) ? b.parentId : 'root';
-    children.set(key, [...(children.get(key) ?? []), b]);
-  }
-  const out: Row[] = [];
-  const walk = (key: string, depth: number) => {
-    for (const b of (children.get(key) ?? []).sort((a, z) => a.name.localeCompare(z.name))) {
-      out.push({ ...b, depth });
-      walk(b._id, depth + 1);
-    }
-  };
-  walk('root', 0);
-  return out;
-};
 
 export const BusinessSwitcher: React.FC<BusinessSwitcherProps> = ({ businessName, canManage, allActive = false, onAll, onSwitched }) => {
   const { t } = useI18n();
@@ -75,6 +40,13 @@ export const BusinessSwitcher: React.FC<BusinessSwitcherProps> = ({ businessName
   const ref = useRef<HTMLDivElement>(null);
 
   const rows = useMemo(() => toTree((businesses ?? []) as Omit<Row, 'depth'>[]), [businesses]);
+  // Only businesses the chosen type may sit under.
+  const parentRows = rows.filter((b) => canSitUnder(form.kind, kindOf(b.kind)));
+  const pickKind = (kind: Kind) => {
+    const parent = rows.find((b) => b._id === form.parentId);
+    const keep = parent && canSitUnder(kind, kindOf(parent.kind));
+    setForm({ ...form, kind, parentId: keep ? form.parentId : '' });
+  };
 
   useEffect(() => {
     if (!open) return;
@@ -107,7 +79,11 @@ export const BusinessSwitcher: React.FC<BusinessSwitcherProps> = ({ businessName
   const handleCreate = async (e: React.FormEvent) => {
     e.preventDefault();
     if (!form.name.trim()) {
-      setError('Please give the business a name.');
+      setError(t('Please give the business a name.'));
+      return;
+    }
+    if (!form.parentId && !KIND_RULES[form.kind].topLevel) {
+      setError(t('A branch must sit under a holding.'));
       return;
     }
     setBusy(true);
@@ -251,7 +227,7 @@ export const BusinessSwitcher: React.FC<BusinessSwitcherProps> = ({ businessName
                         type="button"
                         role="radio"
                         aria-checked={on}
-                        onClick={() => setForm({ ...form, kind })}
+                        onClick={() => pickKind(kind)}
                         className={`flex items-start gap-2.5 rounded-xl border px-3 py-2.5 text-left transition-colors ${on ? 'border-slate-900 bg-slate-900 text-white' : 'border-slate-200 hover:border-slate-300 hover:bg-slate-50'}`}
                       >
                         <Icon className={`w-4 h-4 mt-0.5 shrink-0 ${on ? 'text-[var(--primary-color)]' : 'text-slate-400'}`} />
@@ -266,7 +242,7 @@ export const BusinessSwitcher: React.FC<BusinessSwitcherProps> = ({ businessName
               </div>
 
               <div>
-                <label htmlFor="nb-parent" className="block text-sm font-medium text-slate-700">{t('Part of')}</label>
+                <label htmlFor="nb-parent" className="block text-sm font-medium text-slate-700">{t(PARENT_LABEL[form.kind])}</label>
                 <div className="relative">
                   <select
                     id="nb-parent"
@@ -274,8 +250,10 @@ export const BusinessSwitcher: React.FC<BusinessSwitcherProps> = ({ businessName
                     onChange={(e) => setForm({ ...form, parentId: e.target.value })}
                     className={`${inputClass} appearance-none pr-9 bg-white`}
                   >
-                    <option value="">{t('Nothing, it stands on its own')}</option>
-                    {rows.map((b) => (
+                    {KIND_RULES[form.kind].topLevel
+                      ? <option value="">{t('Nothing, it stands on its own')}</option>
+                      : <option value="" disabled>{t('Choose a holding')}</option>}
+                    {parentRows.map((b) => (
                       <option key={b._id} value={b._id}>{'\u00a0\u00a0\u00a0'.repeat(b.depth)}{b.name}</option>
                     ))}
                   </select>
