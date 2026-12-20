@@ -78,6 +78,10 @@ export default defineSchema({
     otpExpiry: v.optional(v.number()),
     otpAttempts: v.optional(v.number()),
     otpRequestedAt: v.optional(v.number()),
+    // Team members who joined from an invitation can also sign in with a passcode (hashed, see lib/passcode.ts)
+    passcodeHash: v.optional(v.string()),
+    passcodeAttempts: v.optional(v.number()),
+    passcodeLockedUntil: v.optional(v.number()),
     // false until the owner proves they control the email; undefined on older accounts
     emailVerified: v.optional(v.boolean()),
     lastLoginAt: v.optional(v.number()),

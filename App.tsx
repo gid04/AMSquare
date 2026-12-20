@@ -5,6 +5,7 @@ import { useQuery, useMutation, useAction } from 'convex/react';
 import { api } from './convex/_generated/api';
 import { clearSessionToken, getSessionToken, setSessionToken } from './utils/session';
 import { OnboardingFlow } from './components/onboarding/OnboardingFlow';
+import { AcceptInvitation } from './components/onboarding/AcceptInvitation';
 import { AuthenticatedLayout } from './components/AuthenticatedLayout';
 import { UserData, View } from './types';
 import { FROM_KONTAR_KEY } from './components/KontarPanel';
@@ -116,16 +117,17 @@ const App: React.FC = () => {
     kontarSource: userData.needsBusinessSetup === false ? userData.kontarSource : false,
   } : null;
 
-  // Check for invitation token in URL
-  const [inviteToken, setInviteToken] = useState<string | null>(null);
-
-  useEffect(() => {
+  // An emailed invitation opens the app with ?inviteToken=... and shows the invitation page first.
+  const [inviteToken, setInviteToken] = useState<string | null>(
+    () => new URLSearchParams(window.location.search).get('inviteToken')
+  );
+  const closeInvitation = () => {
+    setInviteToken(null);
     const params = new URLSearchParams(window.location.search);
-    const token = params.get('inviteToken');
-    if (token) {
-      setInviteToken(token);
-    }
-  }, []);
+    params.delete('inviteToken');
+    const qs = params.toString();
+    window.history.replaceState(null, '', window.location.pathname + (qs ? `?${qs}` : ''));
+  };
 
   // Connect with Kontar. "?from=kontar" comes from Kontar's Enterprise upgrade; "?kontar=callback"
   // is Kontar sending the user back after they approved. The callback is kept until a session exists.
@@ -169,7 +171,13 @@ const App: React.FC = () => {
           {kontarMessage}
         </div>
       )}
-      {isAuthenticated && userData?.needsBusinessSetup ? (
+      {inviteToken ? (
+        <AcceptInvitation
+          token={inviteToken}
+          onAccepted={(token) => { closeInvitation(); handleLogin(token); }}
+          onDismiss={closeInvitation}
+        />
+      ) : isAuthenticated && userData?.needsBusinessSetup ? (
         <div className="flex h-screen items-center justify-center text-sm text-slate-500">
           {setupError || 'Loading your business…'}
         </div>
@@ -181,10 +189,7 @@ const App: React.FC = () => {
         initialView={justSignedUp || convertedUserData.isFreshSignup ? View.BUSINESS : View.DASHBOARD}
       />
         : (
-          <OnboardingFlow
-            onLogin={handleLogin}
-            inviteToken={inviteToken}
-          />
+          <OnboardingFlow onLogin={handleLogin} />
         )}
     </I18nProvider>
   );

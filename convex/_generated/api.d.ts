@@ -21,6 +21,7 @@ import type * as invoices from "../invoices.js";
 import type * as kontar from "../kontar.js";
 import type * as lib_currency from "../lib/currency.js";
 import type * as lib_kontar from "../lib/kontar.js";
+import type * as lib_passcode from "../lib/passcode.js";
 import type * as lib_session from "../lib/session.js";
 import type * as notifications from "../notifications.js";
 import type * as portfolio from "../portfolio.js";
@@ -49,6 +50,7 @@ declare const fullApi: ApiFromModules<{
   kontar: typeof kontar;
   "lib/currency": typeof lib_currency;
   "lib/kontar": typeof lib_kontar;
+  "lib/passcode": typeof lib_passcode;
   "lib/session": typeof lib_session;
   notifications: typeof notifications;
   portfolio: typeof portfolio;

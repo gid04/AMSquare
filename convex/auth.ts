@@ -20,6 +20,7 @@ import {
     toBusinessPatch,
 } from "./lib/session";
 import { currencyForLocation } from "./lib/currency";
+import { checkPasscode, PASSCODE_LOCK_MS, PASSCODE_MAX_ATTEMPTS } from "./lib/passcode";
 
 // The currency the business's amounts are shown in: set in Settings, else its Kontar shop's, else its location's.
 export async function businessCurrency(ctx: { db: any }, business: Doc<"businesses">): Promise<string> {
@@ -143,6 +144,37 @@ export const verifyOTP = mutation({
             email: user.email,
             firstLogin,
         };
+    },
+});
+
+// Sign in with the passcode a team member chose when they accepted their invitation.
+// Like verifyOTP, a wrong passcode returns { ok: false } so the attempt counter is kept.
+export const loginWithPasscode = mutation({
+    args: { email: v.string(), passcode: v.string() },
+    handler: async (ctx, args) => {
+        const user = await findUserByEmail(ctx, args.email);
+        const invalid = "Wrong email or passcode.";
+        if (!user || !user.passcodeHash) return { ok: false as const, error: invalid };
+        if (user.passcodeLockedUntil && user.passcodeLockedUntil > Date.now()) {
+            return { ok: false as const, error: "Too many wrong passcodes. Try again in 15 minutes, or sign in with an email code." };
+        }
+        if (!(await checkPasscode(args.passcode, user.passcodeHash))) {
+            const attempts = (user.passcodeAttempts ?? 0) + 1;
+            if (attempts >= PASSCODE_MAX_ATTEMPTS) {
+                await ctx.db.patch(user._id, { passcodeAttempts: 0, passcodeLockedUntil: Date.now() + PASSCODE_LOCK_MS });
+                return { ok: false as const, error: "Too many wrong passcodes. Try again in 15 minutes, or sign in with an email code." };
+            }
+            await ctx.db.patch(user._id, { passcodeAttempts: attempts });
+            return { ok: false as const, error: invalid };
+        }
+        await ctx.db.patch(user._id, {
+            passcodeAttempts: 0,
+            passcodeLockedUntil: undefined,
+            lastLoginAt: Date.now(),
+            updatedAt: Date.now(),
+        });
+        const sessionToken = await createSession(ctx, user._id);
+        return { ok: true as const, sessionToken, email: user.email, firstLogin: false };
     },
 });
 
@@ -392,6 +424,6 @@ export const checkEmail = query({
     handler: async (ctx, args) => {
         const user = await findUserByEmail(ctx, args.email);
         // An unverified signup does not block signing up again with the same address.
-        return { isExistingUser: !!user && user.emailVerified !== false };
+        return { isExistingUser: !!user && user.emailVerified !== false, hasPasscode: !!user?.passcodeHash };
     },
 });

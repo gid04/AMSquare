@@ -172,9 +172,12 @@ export function publicUser(user: Doc<"users">) {
         otpAttempts: _otpAttempts,
         otpRequestedAt: _otpRequestedAt,
         invitationToken: _invitationToken,
+        passcodeHash,
+        passcodeAttempts: _passcodeAttempts,
+        passcodeLockedUntil: _passcodeLockedUntil,
         ...safe
     } = user;
-    return safe;
+    return { ...safe, hasPasscode: !!passcodeHash };
 }
 
 // Only these fields may be changed by a user on their own profile.
