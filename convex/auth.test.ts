@@ -100,7 +100,8 @@ test("one login holds several businesses", async () => {
 
   await t.mutation(api.transactions.createTransaction, { sessionToken: tok, date: "2026-12-01", description: "ftk", category: "Revenue", amount: 5, status: "Completed", type: "credit" });
 
-  // New business under FTK becomes active, and starts empty
+  // FTK becomes a holding; a new branch under it becomes active, and starts empty
+  await t.mutation(api.businesses.update, { sessionToken: tok, businessId: ftkId, kind: "Holding" });
   const { businessId: studios } = await t.mutation(api.businesses.create, { sessionToken: tok, name: "Vantar Studios", kind: "Branch", parentId: ftkId });
   expect(((await t.query(api.auth.me, { sessionToken: tok })) as any).businessName).toBe("Vantar Studios");
   expect((await t.query(api.transactions.getTransactions, { sessionToken: tok })).length).toBe(0);

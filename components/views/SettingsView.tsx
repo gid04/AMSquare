@@ -8,11 +8,12 @@ import { getSessionToken } from '../../utils/session';
 import { LANGUAGES, langOf, rememberLang, useI18n } from '../../utils/i18n';
 import { applyTheme } from '../../utils/theme';
 import { CURRENCIES } from '../../convex/lib/currency';
+import { BusinessSetup } from '../BusinessSetup';
 
 interface SettingsViewProps {
     userData?: UserData;
     onUpdateUserData?: (updates: Partial<UserData>) => void;
-    initialTab?: 'main' | 'branding' | 'agent' | 'admin' | 'security' | 'connectors' | 'api';
+    initialTab?: 'main' | 'business' | 'branding' | 'agent' | 'admin' | 'security' | 'connectors' | 'api';
     onCompleteRequirement?: (reqId: string) => void;
     onReturnToBusiness?: () => void;
     isInRequirementMode?: boolean;
@@ -77,9 +78,11 @@ export const SettingsView: React.FC<SettingsViewProps> = ({
     onAskAgent,
     onBankDisconnect
 }) => {
-    const [activeTab, setActiveTab] = useState<'main' | 'branding' | 'agent' | 'admin' | 'security' | 'connectors' | 'api'>(initialTab);
+    const [activeTab, setActiveTab] = useState<'main' | 'business' | 'branding' | 'agent' | 'admin' | 'security' | 'connectors' | 'api'>(initialTab);
     const { t } = useI18n();
     const canEditBusiness = userData?.userType === 'main' || userData?.accessLevel === 'Admin';
+    // Type and structure link businesses to each other, so only the account owner changes them.
+    const canSetUpBusiness = userData?.userType === 'main' && !!userData?.activeBusinessId;
 
     // Local State
     const [primaryColor, setPrimaryColor] = useState('#388849');
@@ -951,6 +954,24 @@ export const SettingsView: React.FC<SettingsViewProps> = ({
 
             {activeTab === 'main' && (
                 <div className="space-y-3">
+                    {canSetUpBusiness && (
+                        <>
+                            <h3 className="text-xs font-bold text-slate-500 uppercase tracking-wider px-1">{t('Business')}</h3>
+                            <div className="bg-white rounded-2xl border border-slate-200 shadow-sm overflow-hidden mb-6">
+                                <div onClick={() => setActiveTab('business')} className="p-5 flex items-center justify-between hover:bg-slate-50 cursor-pointer group transition-colors">
+                                    <div className="flex items-center gap-4 min-w-0">
+                                        <div className="p-2.5 bg-slate-100 text-slate-600 rounded-lg group-hover:bg-[var(--primary-color)]/10 group-hover:text-black transition-colors"><Building2 className="w-5 h-5" /></div>
+                                        <div className="min-w-0">
+                                            <h3 className="font-bold text-slate-900 text-sm">{t('Business setup')}</h3>
+                                            <p className="text-xs text-slate-500 mt-0.5 truncate">{t('Type, structure and profile of {business}.', { business: userData?.businessName || '' })}</p>
+                                        </div>
+                                    </div>
+                                    <ChevronRight className="w-4 h-4 text-slate-300 group-hover:text-black transition-colors shrink-0" />
+                                </div>
+                            </div>
+                        </>
+                    )}
+
                     <h3 className="text-xs font-bold text-slate-500 uppercase tracking-wider px-1">{t('Branding & Appearance')}</h3>
                     <div className="bg-white rounded-2xl border border-slate-200 shadow-sm overflow-hidden mb-6">
                         <div onClick={() => setActiveTab('branding')} className="p-5 flex items-center justify-between hover:bg-slate-50 cursor-pointer group transition-colors">
@@ -1021,6 +1042,9 @@ export const SettingsView: React.FC<SettingsViewProps> = ({
                 </div>
             )}
 
+            {activeTab === 'business' && canSetUpBusiness && userData && (
+                <BusinessSetup userData={userData} onUpdateUserData={onUpdateUserData} onBack={() => setActiveTab('main')} />
+            )}
             {activeTab === 'branding' && renderBrandingSettings()}
             {activeTab === 'agent' && renderAgentSettings()}
             {activeTab === 'admin' && renderAdminSettings()}
