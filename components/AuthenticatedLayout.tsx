@@ -15,11 +15,14 @@ import { TransactionsView } from './views/TransactionsView';
 import { BusinessView } from './views/BusinessView';
 import { HelpCenterView } from './views/HelpCenterView';
 import { NotificationsView } from './views/NotificationsView';
+import { PortfolioView } from './views/PortfolioView';
 import { FloatingAgentChat } from './FloatingAgentChat';
 import { PageGuide } from './PageGuide';
 import { UserData, View, Transaction, Service, ManagedUser, AutomationRule, Notification, Permission, RolePermissions } from '../types';
 import { Share2, Search, Mic, Bell, LogOut, Menu, PieChart, Users, FileText, Settings, Shield, Zap, Info, Briefcase, Activity } from 'lucide-react';
 import { useI18n } from '../utils/i18n';
+
+const ALL_KEY = 'amsquare_all_businesses';
 
 interface AuthenticatedLayoutProps {
   userData: UserData;
@@ -41,6 +44,7 @@ const getSearchPlaceholder = (view: View): string => {
     case View.BUSINESS: return 'Search services & products...';
     case View.NOTIFICATIONS: return 'Search notifications...';
     case View.HELP_CENTER: return 'Search help articles...';
+    case View.PORTFOLIO: return 'Search businesses...';
     default: return 'Search...';
   }
 };
@@ -52,7 +56,16 @@ export const AuthenticatedLayout: React.FC<AuthenticatedLayoutProps> = ({
   initialView = View.DASHBOARD
 }) => {
   const { t } = useI18n();
-  const [currentView, setCurrentView] = useState<View>(initialView);
+  // Owners who were last on "All businesses" come back to it.
+  const [currentView, setCurrentView] = useState<View>(() => {
+    try {
+      if (initialView === View.DASHBOARD && userData.userType === 'main' && localStorage.getItem(ALL_KEY) === '1') return View.PORTFOLIO;
+    } catch { /* private mode */ }
+    return initialView;
+  });
+  useEffect(() => {
+    try { localStorage.setItem(ALL_KEY, currentView === View.PORTFOLIO ? '1' : '0'); } catch { /* private mode */ }
+  }, [currentView]);
   const [isSidebarCollapsed, setIsSidebarCollapsed] = useState(false);
   const [isMobileNavOpen, setIsMobileNavOpen] = useState(false);
   const [globalSearch, setGlobalSearch] = useState('');
@@ -151,7 +164,7 @@ export const AuthenticatedLayout: React.FC<AuthenticatedLayoutProps> = ({
     // Check if guide is needed and not already seen
     // Ensure userData exists before checking properties
     // NEW LOGIC: Only show guides if user has 'seenGuides' initialized (New Flow) AND hasn't seen this view yet.
-    if (userData && userData.seenGuides !== undefined && !userData.seenGuides.includes(currentView) && currentView !== View.HELP_CENTER) {
+    if (userData && userData.seenGuides !== undefined && !userData.seenGuides.includes(currentView) && currentView !== View.HELP_CENTER && currentView !== View.PORTFOLIO) {
       // Small delay to allow transition
       const timer = setTimeout(() => setShowGuide(true), 800);
       return () => clearTimeout(timer);
@@ -223,6 +236,8 @@ export const AuthenticatedLayout: React.FC<AuthenticatedLayoutProps> = ({
 
   const renderContent = () => {
     switch (currentView) {
+      case View.PORTFOLIO:
+        return <PortfolioView onOpenBusiness={() => handleNavigate(View.DASHBOARD)} />;
       case View.DASHBOARD:
         return <DashboardView userData={userData} transactions={transactions} onNavigate={handleNavigate} />;
       case View.ANALYST:
@@ -389,10 +404,10 @@ export const AuthenticatedLayout: React.FC<AuthenticatedLayoutProps> = ({
 
         {/* Mobile Header */}
         <div className="lg:hidden flex items-center justify-between p-4 bg-white border-b border-slate-200">
-          <button onClick={() => setIsMobileNavOpen(true)} className="p-2 hover:bg-slate-100 rounded-lg">
+          <button aria-label="Menu" onClick={() => setIsMobileNavOpen(true)} className="p-2 hover:bg-slate-100 rounded-lg">
             <Menu className="w-6 h-6" />
           </button>
-          <span className="font-bold text-lg">{userData.businessName}</span>
+          <span className="font-bold text-lg truncate px-2">{currentView === View.PORTFOLIO ? t('All businesses') : userData.businessName}</span>
           <div className="w-10 h-10 rounded-full bg-slate-200 overflow-hidden border border-slate-300">
             <img src={`https://ui-avatars.com/api/?name=${userData.firstName}+${userData.lastName}&background=random`} alt="Profile" className="w-full h-full object-cover" />
           </div>

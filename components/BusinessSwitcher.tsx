@@ -1,7 +1,7 @@
 import React, { useEffect, useMemo, useRef, useState } from 'react';
 import { createPortal } from 'react-dom';
 import { useMutation, useQuery } from 'convex/react';
-import { Building2, Check, ChevronDown, ChevronsUpDown, GitBranch, Handshake, Landmark, Link2, Loader2, MapPin, Plus, X } from 'lucide-react';
+import { Building2, Check, LayoutGrid, ChevronDown, ChevronsUpDown, GitBranch, Handshake, Landmark, Link2, Loader2, MapPin, Plus, X } from 'lucide-react';
 import { useConnectKontar } from './KontarPanel';
 import { api } from '../convex/_generated/api';
 import { getSessionToken } from '../utils/session';
@@ -22,6 +22,9 @@ const inputClass =
 interface BusinessSwitcherProps {
   businessName?: string;
   canManage: boolean; // only the account owner can add or switch businesses
+  allActive?: boolean; // the combined "All businesses" view is open
+  onAll?: () => void;
+  onSwitched?: () => void;
 }
 
 interface Row {
@@ -53,7 +56,7 @@ const toTree = (items: Omit<Row, 'depth'>[]): Row[] => {
   return out;
 };
 
-export const BusinessSwitcher: React.FC<BusinessSwitcherProps> = ({ businessName, canManage }) => {
+export const BusinessSwitcher: React.FC<BusinessSwitcherProps> = ({ businessName, canManage, allActive = false, onAll, onSwitched }) => {
   const { t } = useI18n();
   const sessionToken = getSessionToken();
   const businesses = useQuery(api.businesses.list, canManage && sessionToken ? { sessionToken } : 'skip');
@@ -83,8 +86,8 @@ export const BusinessSwitcher: React.FC<BusinessSwitcherProps> = ({ businessName
   }, [open]);
 
   const label = (
-    <span className="font-bold text-white tracking-wider text-lg uppercase truncate max-w-[150px]">
-      {businessName || 'AMSQUARE'}
+    <span className={`font-bold text-white tracking-wider ${allActive ? "text-base" : "text-lg"} uppercase truncate max-w-[150px]`}>
+      {allActive ? t('All businesses') : businessName || 'AMSQUARE'}
     </span>
   );
 
@@ -92,6 +95,7 @@ export const BusinessSwitcher: React.FC<BusinessSwitcherProps> = ({ businessName
 
   const handleSwitch = async (id: string, isActive: boolean) => {
     setOpen(false);
+    onSwitched?.();
     if (isActive) return;
     try {
       await switchTo({ sessionToken, businessId: id as any });
@@ -138,11 +142,26 @@ export const BusinessSwitcher: React.FC<BusinessSwitcherProps> = ({ businessName
 
       {open && (
         <div className="absolute left-0 top-full mt-2 w-64 rounded-xl border border-slate-800 bg-[#111] shadow-2xl z-50 py-2">
+          {onAll && (
+            <div className="px-1.5 pb-2 mb-2 border-b border-slate-800">
+              <button
+                onClick={() => { setOpen(false); onAll(); }}
+                className={`w-full flex items-center gap-2.5 rounded-lg px-1.5 py-2 text-left text-sm hover:bg-white/5 ${allActive ? 'text-white font-semibold' : 'text-slate-300'}`}
+              >
+                <span className="w-6 h-6 rounded-md bg-white/10 flex items-center justify-center shrink-0"><LayoutGrid className="w-3.5 h-3.5" /></span>
+                <span className="flex-1 min-w-0">
+                  <span className="block truncate">{t('All businesses')}</span>
+                  <span className="block text-[11px] font-normal text-slate-500 truncate">{t('Everything combined')}</span>
+                </span>
+                {allActive && <Check className="w-4 h-4 text-[var(--primary-color)] shrink-0" />}
+              </button>
+            </div>
+          )}
           <p className="px-3 pb-2 text-[10px] font-bold uppercase tracking-widest text-slate-600">{t('Your businesses')}</p>
           <div className="max-h-72 overflow-y-auto">
             {businesses === undefined && (
               <div className="px-3 py-2 text-xs text-slate-500 flex items-center gap-2">
-                <Loader2 className="w-3 h-3 animate-spin" /> Loading
+                <Loader2 className="w-3 h-3 animate-spin" /> {t('Loading')}
               </div>
             )}
             {rows.map((b) => (
@@ -152,14 +171,14 @@ export const BusinessSwitcher: React.FC<BusinessSwitcherProps> = ({ businessName
                 className="w-full flex items-center gap-2 py-2 pr-3 text-left text-sm hover:bg-white/5"
                 style={{ paddingLeft: 12 + b.depth * 14 }}
               >
-                <span className={`truncate flex-1 ${b.isActive ? 'text-white font-semibold' : 'text-slate-400'}`}>{b.name}</span>
+                <span className={`truncate flex-1 ${b.isActive && !allActive ? 'text-white font-semibold' : 'text-slate-400'}`}>{b.name}</span>
                 {b.kontar && (
                   <span className="inline-flex items-center gap-1 rounded-full bg-[#388849]/20 px-1.5 py-0.5 text-[9px] font-bold uppercase tracking-wide text-[#6fcf86]" title={b.kontar === 'platform' ? t('Linked to the Kontar platform') : t('Synced from Kontar')}>
                     <KontarMark className="w-2 h-2.5" /> Kontar
                   </span>
                 )}
                 {!b.kontar && <span className="text-[10px] uppercase tracking-wide text-slate-600">{t(b.kind)}</span>}
-                {b.isActive && <Check className="w-4 h-4 text-[var(--primary-color)] shrink-0" />}
+                {b.isActive && !allActive && <Check className="w-4 h-4 text-[var(--primary-color)] shrink-0" />}
               </button>
             ))}
           </div>
@@ -168,7 +187,7 @@ export const BusinessSwitcher: React.FC<BusinessSwitcherProps> = ({ businessName
               onClick={() => { setOpen(false); setCreating(true); setError(''); }}
               className="w-full flex items-center gap-2 px-3 py-2 text-sm text-slate-300 hover:bg-white/5"
             >
-              <Plus className="w-4 h-4" /> New business
+              <Plus className="w-4 h-4" /> {t('New business')}
             </button>
             {kontar?.canConnect && (
               <button
@@ -177,7 +196,7 @@ export const BusinessSwitcher: React.FC<BusinessSwitcherProps> = ({ businessName
                 className="w-full flex items-center gap-2 px-3 py-2 text-sm text-slate-300 hover:bg-white/5"
                 title={t('Add a business from your Kontar account')}
               >
-                {connectingKontar ? <Loader2 className="w-4 h-4 animate-spin" /> : <Link2 className="w-4 h-4" />} Connect Kontar business
+                {connectingKontar ? <Loader2 className="w-4 h-4 animate-spin" /> : <Link2 className="w-4 h-4" />} {t('Connect Kontar business')}
               </button>
             )}
             {kontarError && <p className="px-3 pb-1 text-xs text-red-400">{kontarError}</p>}

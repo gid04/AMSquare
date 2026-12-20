@@ -96,13 +96,19 @@ export const Sidebar: React.FC<SidebarProps> = ({
         ${isCollapsed ? 'w-20 items-center' : 'w-64 items-start'}
       `}>
         {/* Logo */}
-        <div className={`shrink-0 h-24 flex items-center ${isCollapsed ? 'justify-center w-full' : 'px-6 gap-3 w-full'}`}>
+        <div className={`relative z-20 shrink-0 h-24 flex items-center ${isCollapsed ? 'justify-center w-full' : 'px-6 gap-3 w-full'}`}>
           <div className="w-10 h-10 bg-[var(--primary-color)] rounded-xl flex items-center justify-center shadow-[0_0_20px_rgba(var(--primary-rgb),0.3)] shrink-0">
             <Diamond className="w-5 h-5 text-black fill-black" />
           </div>
           {!isCollapsed && (
             <div className="flex flex-col animate-fade-in whitespace-nowrap min-w-0">
-              <BusinessSwitcher businessName={businessName} canManage={canManageBusinesses} />
+              <BusinessSwitcher
+                businessName={businessName}
+                canManage={canManageBusinesses}
+                allActive={currentView === View.PORTFOLIO}
+                onAll={() => onChangeView(View.PORTFOLIO)}
+                onSwitched={() => { if (currentView === View.PORTFOLIO) onChangeView(View.DASHBOARD); }}
+              />
             </div>
           )}
         </div>
