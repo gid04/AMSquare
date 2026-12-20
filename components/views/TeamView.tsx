@@ -57,6 +57,8 @@ export const TeamView: React.FC<TeamViewProps> = ({ userData, onUpdateUserData, 
     const updateStaff = useMutation(api.staff.updateStaffMember);
     const deleteStaff = useMutation(api.staff.deleteStaffMember);
     const addStaffDirect = useMutation(api.staff.addStaffMemberDirect);
+    const resendInvite = useMutation(api.staff.resendInvitation);
+    const [notice, setNotice] = useState('');
 
     // State
     const [searchQuery, setSearchQuery] = useState('');
@@ -191,6 +193,18 @@ export const TeamView: React.FC<TeamViewProps> = ({ userData, onUpdateUserData, 
         }
     };
 
+    // Sends a fresh link; the old one stops working.
+    const handleResendInvite = async (id: string, name: string) => {
+        setActiveMenuId(null);
+        try {
+            await resendInvite({ staffId: id as any, sessionToken: getSessionToken() });
+            setNotice(t('A new invitation was sent to {name}.', { name }));
+        } catch {
+            setNotice(t('Could not resend the invitation. Please try again.'));
+        }
+        setTimeout(() => setNotice(''), 5000);
+    };
+
     const handleToggleStatus = (id: string) => {
         setStaff(prev => prev.map(u =>
             u.id === id ? { ...u, status: u.status === 'active' ? 'busy' : 'active' } : u
@@ -204,6 +218,11 @@ export const TeamView: React.FC<TeamViewProps> = ({ userData, onUpdateUserData, 
 
     return (
         <div className="space-y-6 animate-fade-in relative pb-10">
+            {notice && (
+                <div role="status" className="fixed bottom-4 left-1/2 -translate-x-1/2 z-[100] bg-black text-white text-sm px-4 py-2.5 rounded-xl shadow-xl">
+                    {notice}
+                </div>
+            )}
             <div className="flex flex-col sm:flex-row justify-between items-start sm:items-center gap-4">
                 <div>
                     <h1 className="text-2xl font-bold text-slate-900 tracking-tight">{t('My Staff')}</h1>
@@ -334,8 +353,11 @@ export const TeamView: React.FC<TeamViewProps> = ({ userData, onUpdateUserData, 
                                                 </button>
 
                                                 {user.joinedDate === 'Pending' ? (
-                                                    <button className="w-full px-4 py-2.5 text-xs font-bold text-blue-600 hover:bg-blue-50 flex items-center gap-2 transition-colors">
-                                                        <Send className="w-3.5 h-3.5" /> Resend Invite
+                                                    <button
+                                                        onClick={() => handleResendInvite(user.id, user.name)}
+                                                        className="w-full px-4 py-2.5 text-xs font-bold text-blue-600 hover:bg-blue-50 flex items-center gap-2 transition-colors"
+                                                    >
+                                                        <Send className="w-3.5 h-3.5" /> {t('Resend Invite')}
                                                     </button>
                                                 ) : (
                                                     <button

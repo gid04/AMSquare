@@ -8,7 +8,6 @@ import { useI18n } from '../../utils/i18n';
 
 interface OnboardingFlowProps {
     onLogin: (sessionToken: string, firstLogin?: boolean) => void;
-    inviteToken?: string | null;
 }
 
 const features = [
@@ -155,12 +154,10 @@ const LEGAL_STRUCTURES: Record<string, string[]> = {
 // Seconds a person must wait before asking for another login code.
 const RESEND_COOLDOWN_SECONDS = 30;
 
-export const OnboardingFlow: React.FC<OnboardingFlowProps> = ({ onLogin, inviteToken: initialInviteToken }) => {
+export const OnboardingFlow: React.FC<OnboardingFlowProps> = ({ onLogin }) => {
   const { t } = useI18n();
-    // If there's an invite token, default to step 1 of signup immediately
-    // Note: step 0 is the welcome screen.
-    const [step, setStep] = useState(initialInviteToken ? 1 : 0);
-    const [inviteToken, setInviteToken] = useState(initialInviteToken);
+    // Step 0 is the welcome screen. Invitations have their own page (AcceptInvitation).
+    const [step, setStep] = useState(0);
     // Flow type: 'signup' follows steps 1-3, 'login' follows steps 1-2
     const [flowType, setFlowType] = useState<'signup' | 'login'>('signup');
     const [currentFeature, setCurrentFeature] = useState(0);
@@ -189,21 +186,14 @@ export const OnboardingFlow: React.FC<OnboardingFlowProps> = ({ onLogin, inviteT
     const requestOTP = useMutation(api.auth.requestOTP);
     const verifyOTP = useMutation(api.auth.verifyOTP);
     const completeSignup = useMutation(api.auth.completeSignup);
-    // Staff Invite Actions
-    const validateInvitation = useQuery(api.staff.validateInvitation, inviteToken ? { token: inviteToken } : "skip");
-    const completeStaffSignup = useMutation(api.staff.completeStaffSignup);
+    const loginWithPasscode = useMutation(api.auth.loginWithPasscode);
+    // Team members who joined from an invitation can sign in with their passcode instead of an emailed code.
+    const [loginPasscode, setLoginPasscode] = useState('');
+    const [useEmailCode, setUseEmailCode] = useState(false);
 
     // Debounced Email Check
     const [debouncedLoginEmail, setDebouncedLoginEmail] = useState('');
     const [debouncedSignupEmail, setDebouncedSignupEmail] = useState('');
-
-    // Pre-fill email from invitation
-    useEffect(() => {
-        if (validateInvitation?.valid && validateInvitation.email) {
-            setFlowType('signup'); // Force signup mode
-            updateField('email', validateInvitation.email);
-        }
-    }, [validateInvitation]);
 
     // Arriving on the code screen means a code was just sent, so start the cooldown.
     useEffect(() => {
@@ -237,6 +227,7 @@ export const OnboardingFlow: React.FC<OnboardingFlowProps> = ({ onLogin, inviteT
 
     // Queries for email existence
     const loginEmailCheck = useQuery(api.auth.checkEmail, debouncedLoginEmail ? { email: debouncedLoginEmail } : "skip");
+    const showPasscode = !!loginEmailCheck?.hasPasscode && debouncedLoginEmail === loginEmail && !useEmailCode;
     const signupEmailCheck = useQuery(api.auth.checkEmail, debouncedSignupEmail ? { email: debouncedSignupEmail } : "skip");
 
     // Feature Carousel (Steps 0-2)
@@ -294,6 +285,7 @@ export const OnboardingFlow: React.FC<OnboardingFlowProps> = ({ onLogin, inviteT
             }
         } else {
             if (step === 1) {
+                if (showPasscode && !loginPasscode) errors.loginPasscode = "Enter your passcode.";
                 if (!loginEmail.trim()) {
                     errors.loginEmail = "Email is required.";
                 } else if (!loginEmail.includes('@')) {
@@ -315,22 +307,6 @@ export const OnboardingFlow: React.FC<OnboardingFlowProps> = ({ onLogin, inviteT
 
         try {
             if (flowType === 'signup') {
-                if (inviteToken) {
-                    // Staff Invitation Flow
-                    await completeStaffSignup({
-                        token: inviteToken,
-                        firstName: formData.firstName,
-                        lastName: formData.lastName
-                    });
-                    // Show success success and redirect to login or auto-login?
-                    // Request says: "the new staff account is created and he/she can sign out and sign in using the normal login OTP flow"
-                    // But effectively they ARE signed out currently. So we just show success and maybe switch to login mode.
-                    alert("Account created successfully! Please log in.");
-                    setInviteToken(null); // Clear token to exit invite mode
-                    startFlow('login');
-                    setLoginEmail(formData.email); // Pre-fill login
-                } else {
-                    // Normal Owner Signup Flow
                     if (step === 1) {
                         // Atomic Signup: Don't create user yet, just check existence locally
                         if (signupEmailCheck?.isExistingUser) {
@@ -357,9 +333,14 @@ export const OnboardingFlow: React.FC<OnboardingFlowProps> = ({ onLogin, inviteT
                         setFlowType('login');
                         setStep(2);
                     }
-                }
             } else {
-                if (step === 1) {
+                if (step === 1 && showPasscode) {
+                    const result = await loginWithPasscode({ email: loginEmail, passcode: loginPasscode });
+                    if (!result.ok) {
+                        throw new Error(t(result.error));
+                    }
+                    onLogin(result.sessionToken, false);
+                } else if (step === 1) {
                     const result = await requestOTP({ email: loginEmail });
                     if (!result.isExistingUser) {
                         throw new Error("No account found with this email. Please create a new account to get started.");
@@ -518,7 +499,6 @@ export const OnboardingFlow: React.FC<OnboardingFlowProps> = ({ onLogin, inviteT
                                 </div>
 
                                 <div className="space-y-4">
-                                    {!inviteToken && (
                                         <>
                                             <button
                                                 onClick={() => startFlow('login')}
@@ -533,18 +513,6 @@ export const OnboardingFlow: React.FC<OnboardingFlowProps> = ({ onLogin, inviteT
                                                 {t('Sign Up')}
                                             </button>
                                         </>
-                                    )}
-                                    {inviteToken && (
-                                        <div className="bg-[#388849]/10 border border-[#388849]/20 p-4 rounded-xl text-center">
-                                            <p className="font-bold text-slate-900 mb-2">{t('You\'ve been invited!')}</p>
-                                            <button
-                                                onClick={() => startFlow('signup')}
-                                                className="w-full py-4 rounded-xl bg-black text-white font-bold hover:bg-slate-900 transition-colors shadow-lg shadow-black/20"
-                                            >
-                                                {t('Accept Invitation')}
-                                            </button>
-                                        </div>
-                                    )}
                                 </div>
                             </div>
                         )}
@@ -553,18 +521,38 @@ export const OnboardingFlow: React.FC<OnboardingFlowProps> = ({ onLogin, inviteT
                         {flowType === 'login' && step === 1 && (
                             <div className="space-y-8 animate-fade-in">
                                 <h1 className="text-4xl font-bold text-slate-900">{t('Welcome back.')}</h1>
-                                <p className="text-slate-500">{t('Enter your email to receive a login code.')}</p>
+                                <p className="text-slate-500">{showPasscode ? t('Enter your passcode to sign in.') : t('Enter your email to receive a login code.')}</p>
 
                                 <div className="space-y-6">
                                     <div className="relative group">
                                         <Mail className="absolute left-4 top-1/2 -translate-y-1/2 w-5 h-5 text-slate-400" />
                                         <FloatingLabelInput
                                             label="Email address" placeholder="john@company.com" type="email"
-                                            value={loginEmail} onChange={(e) => setLoginEmail(e.target.value)}
+                                            value={loginEmail} onChange={(e) => { setLoginEmail(e.target.value); setUseEmailCode(false); }}
                                             error={validationErrors.loginEmail}
                                             className="pl-12"
                                         />
                                     </div>
+                                    {showPasscode && (
+                                        <div className="space-y-3 animate-fade-in">
+                                            <div className="relative group">
+                                                <Lock className="absolute left-4 top-1/2 -translate-y-1/2 w-5 h-5 text-slate-400" />
+                                                <FloatingLabelInput
+                                                    label={t('Passcode')} placeholder="••••••" type="password"
+                                                    value={loginPasscode} onChange={(e) => setLoginPasscode(e.target.value)}
+                                                    error={validationErrors.loginPasscode}
+                                                    className="pl-12"
+                                                />
+                                            </div>
+                                            <button
+                                                type="button"
+                                                onClick={() => { setUseEmailCode(true); setLoginPasscode(''); setError(''); }}
+                                                className="text-sm font-bold text-black underline underline-offset-4 hover:text-slate-600"
+                                            >
+                                                {t('Email me a code instead')}
+                                            </button>
+                                        </div>
+                                    )}
                                 </div>
 
                                 {error && (
@@ -578,7 +566,7 @@ export const OnboardingFlow: React.FC<OnboardingFlowProps> = ({ onLogin, inviteT
                                     disabled={!loginEmail.includes('@') || isLoading}
                                     className="w-full py-4 rounded-xl bg-black text-white font-bold hover:bg-slate-900 transition-colors shadow-lg shadow-black/20 disabled:opacity-50 disabled:cursor-not-allowed flex items-center justify-center gap-2"
                                 >
-                                    {isLoading ? <Loader2 className="w-5 h-5 animate-spin" /> : 'Send Code'}
+                                    {isLoading ? <Loader2 className="w-5 h-5 animate-spin" /> : showPasscode ? t('Sign in') : 'Send Code'}
                                 </button>
                             </div>
                         )}

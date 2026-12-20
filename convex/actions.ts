@@ -106,42 +106,54 @@ export const sendWelcomeEmail = internalAction({
     },
 });
 
+// Where invitation links point. SITE_URL overrides it (for a staging site); never localhost in production.
+export const DEFAULT_SITE_URL = "https://entreprise.amsquare.xyz";
+export function inviteLink(token: string, siteUrl = process.env.SITE_URL): string {
+    let base = (siteUrl || "").trim().replace(/\/+$/, "");
+    if (!/^https?:\/\//.test(base)) base = DEFAULT_SITE_URL;
+    return `${base}/?inviteToken=${encodeURIComponent(token)}`;
+}
+
 export const sendInvitationEmail = internalAction({
     args: {
         email: v.string(),
         inviterName: v.string(),
         token: v.string(),
+        businessName: v.optional(v.string()),
+        firstName: v.optional(v.string()),
+        role: v.optional(v.string()),
     },
     handler: async (ctx, args) => {
         const resendApiKey = process.env.RESEND_API_KEY;
+        const inviteUrl = inviteLink(args.token);
 
         if (!resendApiKey) {
             console.error("RESEND_API_KEY is not set on this Convex deployment, so the invitation was not emailed.");
-            if (process.env.AMSQUARE_LOG_CODES === "1") console.log(`[DEV MODE] Invite to ${args.email} from ${args.inviterName} Token: ${args.token}`);
+            if (process.env.AMSQUARE_LOG_CODES === "1") console.log(`[DEV MODE] Invite to ${args.email} from ${args.inviterName} Link: ${inviteUrl}`);
             return { success: false, error: "Missing API Key" };
         }
 
         const resend = new Resend(resendApiKey);
+        const team = args.businessName ? escapeHtml(args.businessName) : "their team";
+        const asRole = args.role ? ` as <strong>${escapeHtml(args.role)}</strong>` : "";
+        const hello = args.firstName ? `Hi ${escapeHtml(args.firstName)},` : "Hi,";
 
         try {
-            // Determine Base URL (Ideally this should be an environment variable like process.env.SITE_URL)
-            // For now, we default to localhost for dev, but in prod it should be the real domain.
-            const baseUrl = process.env.SITE_URL || "http://localhost:3000";
-            const inviteUrl = `${baseUrl}/?inviteToken=${args.token}`;
-
             const { data, error } = await resend.emails.send({
                 from: "AMSquare <test@amsquare.xyz>",
                 to: args.email,
-                subject: `${args.inviterName.replace(/[\r\n]/g, " ")} invited you to AMSquare`,
+                subject: `${args.inviterName.replace(/[\r\n]/g, " ")} invited you to ${(args.businessName || "AMSquare").replace(/[\r\n]/g, " ")} on AMSquare`,
                 html: `
           <div style="font-family: sans-serif; max-width: 600px; margin: 0 auto; padding: 20px;">
             <h1 style="color: #000; margin-bottom: 20px;">You've been invited!</h1>
+            <p style="color: #444; font-size: 16px; line-height: 1.5;">${hello}</p>
             <p style="color: #444; font-size: 16px; line-height: 1.5;">
-                <strong>${escapeHtml(args.inviterName)}</strong> has invited you to join their team on <strong>AMSquare</strong>.
+                <strong>${escapeHtml(args.inviterName)}</strong> has invited you to join <strong>${team}</strong> on AMSquare${asRole}.
+                Your account is ready: open the link, choose a passcode, and you're in.
             </p>
-            
+
             <div style="margin: 30px 0; text-align: center;">
-              <a href="${inviteUrl}" style="background-color: #000; color: #fff; padding: 14px 28px; text-decoration: none; border-radius: 8px; font-weight: bold; font-size: 16px; display: inline-block;">
+              <a href="${inviteUrl}" style="background-color: #388849; color: #fff; padding: 14px 28px; text-decoration: none; border-radius: 8px; font-weight: bold; font-size: 16px; display: inline-block;">
                 Accept Invitation
               </a>
             </div>
@@ -150,6 +162,7 @@ export const sendInvitationEmail = internalAction({
                 Or copy and paste this link into your browser: <br/>
                 <a href="${inviteUrl}" style="color: #000; text-decoration: underline;">${inviteUrl}</a>
             </p>
+            <p style="color: #999; font-size: 12px;">This link works once and expires in 14 days.</p>
           </div>
         `,
             });
