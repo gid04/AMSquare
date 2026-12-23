@@ -237,9 +237,10 @@ export const startSignIn = mutation({
 export const consumeSignInRequest = internalMutation({
     args: { state: v.string() },
     handler: async (ctx, args) => {
+        const stateHash = await sha256Hex(args.state);
         const row = await ctx.db
             .query("kontarAuthRequests")
-            .withIndex("by_state_hash", (q) => q.eq("stateHash", await sha256Hex(args.state)))
+            .withIndex("by_state_hash", (q) => q.eq("stateHash", stateHash))
             .first();
         if (!row || row.purpose !== "signin") return null;
         await ctx.db.delete(row._id);
