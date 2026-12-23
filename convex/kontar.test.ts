@@ -191,3 +191,150 @@ test("only the platform owner can link the Kontar platform feed", async () => {
     const biz = await t.run(async (ctx) => (await ctx.db.query("businesses").collect()).find((b) => b.kontarPlatformFeed));
     expect(biz!.reportedToHqElsewhere).toBe(true);
 });
+
+// A fake Kontar for Sign in with Kontar: every approval yields a new token for Ada's business.
+function fakeKontar(user: { id: string; email: string | null; name?: string }) {
+    const calls: { url: string; init?: any }[] = [];
+    let n = 0;
+    vi.stubGlobal("fetch", async (url: string, init?: any) => {
+        calls.push({ url: String(url), init });
+        const u = new URL(String(url));
+        if (u.pathname === "/api/amsquare/token") {
+            n++;
+            return Response.json({ access_token: `kta_${n}`, connection_id: `kc${n}`, business: { id: "kb1", name: "Ada Bakes", currency: "XOF", plan: "Pro" }, user });
+        }
+        if (u.pathname === "/api/amsquare/data") return Response.json(snapshot({ connection_id: `kc${n}` }));
+        if (u.pathname === "/api/amsquare/revoke") return Response.json({ revoked: true });
+        return new Response("{}", { status: 404 });
+    });
+    return calls;
+}
+
+async function kontarSignIn(t: ReturnType<typeof convexTest>, signup: boolean) {
+    const { url } = await t.mutation(api.kontar.startSignIn, { signup });
+    const auth = new URL(url);
+    expect(auth.searchParams.get("intent")).toBe("signin");
+    return await t.action(api.kontar.finishSignIn, { code: "ktc_x", state: auth.searchParams.get("state")! });
+}
+
+test("sign up with Kontar creates the account; sign in with Kontar signs it in again", async () => {
+    vi.useFakeTimers();
+    const t = convexTest(schema, modules);
+    const calls = fakeKontar({ id: "ku1", email: "Ada@Kontar.test", name: "Ada Lovelace" });
+    expect(await t.query(api.kontar.signInAvailable, {})).toBe(true);
+
+    // "Sign in" doesn't create accounts: the Kontar token is handed back.
+    await expect(kontarSignIn(t, false)).rejects.toThrow(/Sign up with Kontar/);
+    expect(calls.filter((c) => c.url.endsWith("/api/amsquare/revoke")).length).toBe(1);
+
+    const first: any = await kontarSignIn(t, true);
+    expect(first.status).toBe("signedIn");
+    expect(first.firstLogin).toBe(true);
+    await t.finishAllScheduledFunctions(vi.runAllTimers);
+    const me: any = await t.query(api.auth.me, { sessionToken: first.sessionToken });
+    expect(me.email).toBe("ada@kontar.test");
+    expect(me.firstName).toBe("Ada");
+    expect(me.lastName).toBe("Lovelace");
+    expect(me.businessName).toBe("Ada Bakes");
+    expect(me.kontarSource).toBe(true);
+    const txs = await t.query(api.transactions.getTransactions, { sessionToken: first.sessionToken });
+    expect(txs.map((x: any) => x.amount).sort()).toEqual([-2500, 10000]);
+
+    const again: any = await kontarSignIn(t, false);
+    expect(again.status).toBe("signedIn");
+    expect(again.firstLogin).toBe(false);
+    const users = await t.run(async (ctx) => ctx.db.query("users").collect());
+    expect(users.length).toBe(1);
+    expect(users[0].kontarUserId).toBe("ku1");
+    const businesses = await t.run(async (ctx) => ctx.db.query("businesses").collect());
+    expect(businesses.length).toBe(1); // the same Kontar business is reused
+    const conn = await t.run(async (ctx) => ctx.db.query("kontarConnections").first());
+    expect(conn!.kontarConnectionId).toBe("kc3"); // and carries the newest token
+
+    // a request works once
+    const { url } = await t.mutation(api.kontar.startSignIn, { signup: false });
+    const state = new URL(url).searchParams.get("state")!;
+    await t.action(api.kontar.finishSignIn, { code: "ktc_x", state });
+    await expect(t.action(api.kontar.finishSignIn, { code: "ktc_x", state })).rejects.toThrow(/expired/);
+});
+
+test("an existing account with the same email is linked only after its emailed code", async () => {
+    vi.useFakeTimers();
+    const t = convexTest(schema, modules);
+    const owner = await signIn(t, "ada@kontar.test");
+    vi.advanceTimersByTime(60_000);
+    fakeKontar({ id: "ku1", email: "ada@kontar.test", name: "Ada" });
+
+    const logs: string[] = [];
+    const orig = console.log; console.log = (...a: any[]) => { logs.push(a.join(" ")); };
+    const res: any = await kontarSignIn(t, true);
+    await t.finishAllScheduledFunctions(vi.runAllTimers);
+    console.log = orig;
+    expect(res.status).toBe("verifyEmail");
+    expect(res.email).toBe("ada@kontar.test");
+    expect(res.sessionToken).toBeUndefined();
+    const code = logs.join("\n").match(/OTP for ada@kontar.test: (\d{6})/)![1];
+
+    // nothing is linked yet
+    expect((await t.run(async (ctx) => ctx.db.query("users").first()))!.kontarUserId).toBeUndefined();
+    expect((await t.run(async (ctx) => ctx.db.query("kontarConnections").collect())).length).toBe(0);
+
+    // a wrong link token links nothing
+    const wrong: any = await t.mutation(api.auth.verifyOTP, { email: "ada@kontar.test", code, kontarLinkToken: "nope" });
+    expect(wrong.ok).toBe(true);
+    expect(wrong.kontarLinked).toBe(false);
+    vi.advanceTimersByTime(60_000);
+    const res2: any = await kontarSignIn(t, true);
+    expect(res2.status).toBe("verifyEmail");
+    logs.length = 0; console.log = (...a: any[]) => { logs.push(a.join(" ")); };
+    await t.finishAllScheduledFunctions(vi.runAllTimers);
+    console.log = orig;
+    const code2 = logs.join("\n").match(/OTP for ada@kontar.test: (\d{6})/)![1];
+
+    const ok: any = await t.mutation(api.auth.verifyOTP, { email: "ada@kontar.test", code: code2, kontarLinkToken: res2.linkToken });
+    expect(ok.kontarLinked).toBe(true);
+    await t.finishAllScheduledFunctions(vi.runAllTimers);
+    const user = await t.run(async (ctx) => ctx.db.query("users").first());
+    expect(user!.kontarUserId).toBe("ku1");
+    const me: any = await t.query(api.auth.me, { sessionToken: ok.sessionToken });
+    expect(me.businessName).toBe("Ada Bakes");
+    expect((await t.run(async (ctx) => ctx.db.query("kontarPendingLinks").collect())).length).toBe(0);
+
+    // from now on Kontar signs this account in directly
+    const direct: any = await kontarSignIn(t, false);
+    expect(direct.status).toBe("signedIn");
+    expect((await t.query(api.auth.me, { sessionToken: direct.sessionToken }))!.email).toBe("ada@kontar.test");
+    expect(owner).toBeTruthy();
+});
+
+test("sign in with Kontar refuses accounts without an email and team members", async () => {
+    vi.useFakeTimers();
+    const t = convexTest(schema, modules);
+    const calls = fakeKontar({ id: "ku9", email: null });
+    await expect(kontarSignIn(t, true)).rejects.toThrow(/no email/);
+    expect(calls.some((c) => c.url.endsWith("/api/amsquare/revoke"))).toBe(true);
+
+    const owner = await signIn(t, "boss2@x.com");
+    const bossUser = await t.run(async (ctx) => ctx.db.query("users").first());
+    await t.run(async (ctx) => ctx.db.insert("users", {
+        email: "staff@x.com", firstName: "S", lastName: "T", userType: "staff", mainUserId: bossUser!._id,
+        businessId: bossUser!.activeBusinessId, accessLevel: "Viewer", invitationStatus: "accepted", createdAt: Date.now(), updatedAt: Date.now(),
+    }));
+    fakeKontar({ id: "ku8", email: "staff@x.com" });
+    await expect(kontarSignIn(t, true)).rejects.toThrow(/team member/);
+    expect(owner).toBeTruthy();
+});
+
+test("connecting Kontar while signed in lets that owner sign in with Kontar", async () => {
+    vi.useFakeTimers();
+    const t = convexTest(schema, modules);
+    const token = await signIn(t, "owner3@x.com");
+    fakeKontar({ id: "ku3", email: "different@kontar.test" });
+    const { url } = await t.mutation(api.kontar.startConnect, { sessionToken: token });
+    await t.action(api.kontar.finishConnect, { sessionToken: token, code: "ktc_x", state: new URL(url).searchParams.get("state")! });
+    expect((await t.run(async (ctx) => ctx.db.query("users").first()))!.kontarUserId).toBe("ku3");
+
+    const res: any = await kontarSignIn(t, false);
+    expect(res.status).toBe("signedIn");
+    expect((await t.query(api.auth.me, { sessionToken: res.sessionToken }))!.email).toBe("owner3@x.com");
+});

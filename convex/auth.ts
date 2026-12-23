@@ -1,5 +1,5 @@
 import { v } from "convex/values";
-import { mutation, query } from "./_generated/server";
+import { internalMutation, mutation, query } from "./_generated/server";
 import { internal } from "./_generated/api";
 import { Doc, Id } from "./_generated/dataModel";
 import { MutationCtx } from "./_generated/server";
@@ -21,6 +21,8 @@ import {
 } from "./lib/session";
 import { currencyForLocation } from "./lib/currency";
 import { checkPasscode, PASSCODE_LOCK_MS, PASSCODE_MAX_ATTEMPTS } from "./lib/passcode";
+import { applyPendingKontarLink, linkKontarBusiness, PENDING_LINK_TTL_MS, pendingLinkHash } from "./lib/kontarLink";
+import { randomUrlToken } from "./lib/kontar";
 
 // The currency the business's amounts are shown in: set in Settings, else its Kontar shop's, else its location's.
 export async function businessCurrency(ctx: { db: any }, business: Doc<"businesses">): Promise<string> {
@@ -31,6 +33,24 @@ export async function businessCurrency(ctx: { db: any }, business: Doc<"business
     }
     if (business.kontarPlatformFeed) return "XOF";
     return currencyForLocation(business.location) ?? "USD";
+}
+
+// Settings every new owner account starts with.
+function newOwnerDefaults(location: string) {
+    return {
+        isFreshSignup: false,
+        hasConnectedBank: false,
+        completedRequirements: [] as string[],
+        theme: "light" as const,
+        language: "English",
+        agentName: "Ralph",
+        agentPersonality: "Professional",
+        agentModel: "Flash",
+        billingAddress: location,
+        primaryAddress: location,
+        staffResidencies: [] as string[],
+        seenGuides: [] as string[],
+    };
 }
 
 const OTP_TTL_MS = 10 * 60 * 1000; // 10 minutes
@@ -93,6 +113,8 @@ export const verifyOTP = mutation({
     args: {
         email: v.string(),
         code: v.string(),
+        // Sign in with Kontar found this account by its email: the code proves it's theirs, so the link applies.
+        kontarLinkToken: v.optional(v.string()),
     },
     handler: async (ctx, args) => {
         // Wrong or expired codes return { ok: false } instead of throwing: a thrown error
@@ -137,12 +159,17 @@ export const verifyOTP = mutation({
             });
         }
 
+        const kontarLinked = args.kontarLinkToken && user.userType === "main"
+            ? await applyPendingKontarLink(ctx, user._id, args.kontarLinkToken)
+            : false;
+
         const sessionToken = await createSession(ctx, user._id);
         return {
             ok: true as const,
             sessionToken,
             email: user.email,
             firstLogin,
+            kontarLinked,
         };
     },
 });
@@ -214,20 +241,7 @@ export const completeSignup = mutation({
             throw new Error("Please enter a valid email address.");
         }
 
-        const defaults = {
-            isFreshSignup: false,
-            hasConnectedBank: false,
-            completedRequirements: [],
-            theme: "light" as const,
-            language: "English",
-            agentName: "Ralph",
-            agentPersonality: "Professional",
-            agentModel: "Flash",
-            billingAddress: userData.location,
-            primaryAddress: userData.location,
-            staffResidencies: [],
-            seenGuides: [],
-        };
+        const defaults = newOwnerDefaults(userData.location);
 
         const existingUser = await findUserByEmail(ctx, email);
         let userId: Id<"users">;
@@ -280,6 +294,103 @@ export const completeSignup = mutation({
         const user = (await ctx.db.get(userId))!;
         await issueOTP(ctx, user);
         return { needsVerification: true, email };
+    },
+});
+
+// Sign in / Sign up with Kontar (called by kontar.finishSignIn once Kontar has vouched for the person).
+//   - An owner already linked to this Kontar account is signed in.
+//   - No AMSquare account with this email: from "Sign up with Kontar", a new owner account is created
+//     around the Kontar business; from "Sign in with Kontar", the person is sent to sign up instead.
+//   - An unlinked owner account already uses this email: Kontar's word isn't proof that the person owns
+//     it (Kontar doesn't verify emails), so a code is emailed to that account and the link waits for it.
+//   - Team member accounts belong to someone else's business and can't sign in with Kontar.
+export const signInWithKontar = internalMutation({
+    args: {
+        kontarUserId: v.string(),
+        email: v.string(),
+        name: v.string(),
+        kontarConnectionId: v.string(),
+        kontarBusinessId: v.string(),
+        tokenCiphertext: v.string(),
+        businessName: v.string(),
+        plan: v.optional(v.string()),
+        currency: v.optional(v.string()),
+        allowSignup: v.boolean(),
+    },
+    handler: async (ctx, args) => {
+        const email = normalizeEmail(args.email);
+        const link = {
+            kontarConnectionId: args.kontarConnectionId,
+            kontarBusinessId: args.kontarBusinessId,
+            tokenCiphertext: args.tokenCiphertext,
+            name: args.businessName,
+            plan: args.plan,
+            currency: args.currency,
+            kontarUserId: args.kontarUserId,
+        };
+        const teamMember = "This email belongs to a team member account. Sign in with your email code or passcode instead.";
+
+        let user: Doc<"users"> | null = await ctx.db
+            .query("users")
+            .withIndex("by_kontar_user", (q) => q.eq("kontarUserId", args.kontarUserId))
+            .first();
+        if (user && user.userType !== "main") return { status: "refused" as const, error: teamMember };
+
+        let created = false;
+        if (!user) {
+            const byEmail = await findUserByEmail(ctx, email);
+            if (byEmail) {
+                if (byEmail.userType !== "main") return { status: "refused" as const, error: teamMember };
+                if (byEmail.kontarUserId && byEmail.kontarUserId !== args.kontarUserId) {
+                    return { status: "refused" as const, error: "This AMSquare account is linked to a different Kontar account. Sign in with your email code instead." };
+                }
+                // Prove the AMSquare account is theirs first: the link waits for the emailed code.
+                const old = await ctx.db.query("kontarPendingLinks").withIndex("by_user", (q) => q.eq("userId", byEmail._id)).collect();
+                for (const r of old) await ctx.db.delete(r._id);
+                const linkToken = randomUrlToken(32);
+                await ctx.db.insert("kontarPendingLinks", {
+                    userId: byEmail._id,
+                    linkTokenHash: await pendingLinkHash(linkToken),
+                    kontarUserId: args.kontarUserId,
+                    kontarConnectionId: link.kontarConnectionId,
+                    kontarBusinessId: link.kontarBusinessId,
+                    tokenCiphertext: link.tokenCiphertext,
+                    name: link.name,
+                    plan: link.plan,
+                    currency: link.currency,
+                    expiresAt: Date.now() + PENDING_LINK_TTL_MS,
+                });
+                // A code sent seconds ago is still good, so a quick retry doesn't fail here.
+                try { await issueOTP(ctx, byEmail); } catch { /* the earlier code still works */ }
+                return { status: "verifyEmail" as const, email: byEmail.email, linkToken };
+            }
+
+            // Sign up: a new owner account built around the Kontar business. Only from the signup
+            // screen, where the person accepted AMSquare's terms.
+            if (!args.allowSignup) {
+                return { status: "refused" as const, error: "No AMSquare account uses this Kontar account yet. Choose Sign up with Kontar to create one." };
+            }
+            const [firstName, ...rest] = (args.name.trim() || email.split("@")[0]).split(/\s+/);
+            const userId = await ctx.db.insert("users", {
+                email,
+                firstName: firstName || "Owner",
+                lastName: rest.join(" "),
+                ...newOwnerDefaults(""),
+                userType: "main",
+                kontarUserId: args.kontarUserId,
+                createdAt: Date.now(),
+                updatedAt: Date.now(),
+            });
+            user = (await ctx.db.get(userId))!;
+            created = true;
+            await ctx.scheduler.runAfter(0, internal.actions.sendWelcomeEmail, { email, name: user.firstName });
+        }
+
+        const { connectionId } = await linkKontarBusiness(ctx, { ownerId: user._id, ...link });
+        await ctx.scheduler.runAfter(0, internal.kontar.syncConnection, { connectionId });
+        await ctx.db.patch(user._id, { lastLoginAt: Date.now(), updatedAt: Date.now() });
+        const sessionToken = await createSession(ctx, user._id);
+        return { status: "signedIn" as const, sessionToken, firstLogin: created, email: user.email };
     },
 });
 
@@ -363,6 +474,12 @@ export const deleteAccount = mutation({
                 .collect();
             for (const s of sessions) await ctx.db.delete(s._id);
         };
+
+        const pendingLinks = await ctx.db
+            .query("kontarPendingLinks")
+            .withIndex("by_user", (q) => q.eq("userId", userId))
+            .collect();
+        for (const p of pendingLinks) await ctx.db.delete(p._id);
 
         // Email connections belong to each person.
         const ownConnections = await ctx.db

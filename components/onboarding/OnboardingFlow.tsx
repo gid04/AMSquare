@@ -5,9 +5,12 @@ import { useMutation, useQuery } from 'convex/react';
 import { api } from '../../convex/_generated/api';
 import { UserData } from '../../types';
 import { useI18n } from '../../utils/i18n';
+import { KontarSignInButton } from '../KontarSignInButton';
 
 interface OnboardingFlowProps {
     onLogin: (sessionToken: string, firstLogin?: boolean) => void;
+    // Set when Sign in with Kontar found an existing account with the same email: its emailed code links Kontar.
+    kontarLink?: { email: string; linkToken: string } | null;
 }
 
 const features = [
@@ -154,7 +157,7 @@ const LEGAL_STRUCTURES: Record<string, string[]> = {
 // Seconds a person must wait before asking for another login code.
 const RESEND_COOLDOWN_SECONDS = 30;
 
-export const OnboardingFlow: React.FC<OnboardingFlowProps> = ({ onLogin }) => {
+export const OnboardingFlow: React.FC<OnboardingFlowProps> = ({ onLogin, kontarLink }) => {
   const { t } = useI18n();
     // Step 0 is the welcome screen. Invitations have their own page (AcceptInvitation).
     const [step, setStep] = useState(0);
@@ -194,6 +197,18 @@ export const OnboardingFlow: React.FC<OnboardingFlowProps> = ({ onLogin }) => {
     // Debounced Email Check
     const [debouncedLoginEmail, setDebouncedLoginEmail] = useState('');
     const [debouncedSignupEmail, setDebouncedSignupEmail] = useState('');
+
+    // Sign in with Kontar matched an existing account by email: a code went to that address, and
+    // entering it here links the Kontar account (see auth.signInWithKontar).
+    useEffect(() => {
+        if (!kontarLink) return;
+        setLoginEmail(kontarLink.email);
+        setLoginCode('');
+        setError('');
+        setFlowType('login');
+        setStep(2);
+    }, [kontarLink]);
+    const linkingKontar = !!kontarLink && kontarLink.email.toLowerCase() === loginEmail.trim().toLowerCase();
 
     // Arriving on the code screen means a code was just sent, so start the cooldown.
     useEffect(() => {
@@ -347,7 +362,11 @@ export const OnboardingFlow: React.FC<OnboardingFlowProps> = ({ onLogin }) => {
                     }
                     setStep(2);
                 } else if (step === 2) {
-                    const result = await verifyOTP({ email: loginEmail, code: loginCode });
+                    const result = await verifyOTP({
+                        email: loginEmail,
+                        code: loginCode,
+                        ...(linkingKontar ? { kontarLinkToken: kontarLink!.linkToken } : {}),
+                    });
                     if (!result.ok) {
                         throw new Error(result.error);
                     }
@@ -568,6 +587,7 @@ export const OnboardingFlow: React.FC<OnboardingFlowProps> = ({ onLogin }) => {
                                 >
                                     {isLoading ? <Loader2 className="w-5 h-5 animate-spin" /> : showPasscode ? t('Sign in') : 'Send Code'}
                                 </button>
+                                <KontarSignInButton mode="signin" />
                             </div>
                         )}
 
@@ -576,6 +596,11 @@ export const OnboardingFlow: React.FC<OnboardingFlowProps> = ({ onLogin }) => {
                             <div className="space-y-8 animate-fade-in">
                                 <h1 className="text-4xl font-bold text-slate-900">{t('Check your inbox.')}</h1>
                                 <p className="text-slate-500">{t('We sent a verification code to')} <span className="font-bold text-slate-900">{loginEmail}</span>.</p>
+                                {linkingKontar && (
+                                    <p className="text-sm text-slate-600 bg-slate-50 border border-slate-200 rounded-xl p-4">
+                                        {t('This email already has an AMSquare account. Enter the code to confirm it is yours, and your Kontar account will be linked to it.')}
+                                    </p>
+                                )}
 
                                 <div className="space-y-6">
                                     <div className="relative group">
@@ -684,6 +709,15 @@ export const OnboardingFlow: React.FC<OnboardingFlowProps> = ({ onLogin }) => {
                                 >
                                     {isLoading ? <Loader2 className="w-5 h-5 animate-spin" /> : 'Continue'}
                                 </button>
+
+                                <KontarSignInButton
+                                    mode="signup"
+                                    canStart={() => {
+                                        if (termsAccepted) return true;
+                                        setValidationErrors({ terms: 'Terms must be accepted.' });
+                                        return false;
+                                    }}
+                                />
 
                                 <SocialButtons />
                             </div>
