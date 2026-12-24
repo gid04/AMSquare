@@ -5,6 +5,8 @@
 //   finishConnect  -> code swapped for a read-only token, business created, first sync
 //   syncConnection -> pulls changes (on Kontar's change ping, every 15 minutes, or "Sync now")
 //   disconnect     -> revokes the token in Kontar; the data already copied stays
+//   kontarAccountDeleted -> the Kontar account was deleted: an AMSquare account made with it goes too,
+//                     one that existed first is only unlinked
 //
 // Sign in / Sign up with Kontar uses the same Kontar approval before anyone is signed in to AMSquare:
 //   startSignIn    -> browser goes to Kontar's consent screen (intent=signin)
@@ -20,6 +22,7 @@ import { internal } from "./_generated/api";
 import { Doc, Id } from "./_generated/dataModel";
 import { activeBusinessOf, normalizeEmail, requireMember, requireUser, sha256Hex } from "./lib/session";
 import { linkKontarBusiness } from "./lib/kontarLink";
+import { deleteUserAccount, wasCreatedWithKontar } from "./lib/accountDeletion";
 import {
     KontarSnapshot, authorizeUrl, connectConfigured, contactToClient, decryptToken, encryptToken, expenseToTransaction,
     feedConfigured, hmacHex, itemToService, kontarConfig, pkceChallenge, randomUrlToken, saleToTransaction,
@@ -361,6 +364,12 @@ export const syncConnection = internalAction({
         try {
             const res = await fetch(url.toString(), { headers: { Authorization: `Bearer ${token}` } });
             if (res.status === 401) {
+                const body: any = await res.json().catch(() => ({}));
+                if (body?.error === "account_deleted" && body.kontar_user_id) {
+                    // Only this token's holder gets this answer from Kontar, so it can be trusted.
+                    await ctx.runMutation(internal.kontar.kontarAccountDeleted, { connectionId: conn._id, kontarUserId: String(body.kontar_user_id) });
+                    return { synced: false };
+                }
                 await ctx.runMutation(internal.kontar.markConnection, { connectionId: conn._id, status: "revoked", lastError: "Disconnected in Kontar." });
                 return { synced: false };
             }
@@ -372,6 +381,63 @@ export const syncConnection = internalAction({
             await ctx.runMutation(internal.kontar.markConnection, { connectionId: conn._id, lastError: String(err?.message || err).slice(0, 200) });
             return { synced: false };
         }
+    },
+});
+
+// Kontar says the Kontar account behind this connection was deleted.
+//  - The AMSquare account was made by Sign up with Kontar with that Kontar account: it is deleted too,
+//    with everything in it, and the owner gets an email saying so.
+//  - The AMSquare account existed first and was linked to Kontar later: it stays. The link is removed,
+//    so Sign in with Kontar stops working, and the owner keeps signing in with their email code.
+//  - Otherwise (a business from someone else's Kontar account): only this connection is disconnected.
+// In every case the records already copied from Kontar stay until the account itself is deleted.
+export const kontarAccountDeleted = internalMutation({
+    args: { connectionId: v.id("kontarConnections"), kontarUserId: v.string() },
+    handler: async (ctx, args): Promise<{ outcome: "deleted" | "unlinked" | "disconnected" | "none" }> => {
+        const conn = await ctx.db.get(args.connectionId);
+        if (!conn) return { outcome: "none" };
+        await ctx.db.patch(conn._id, { status: "revoked", lastError: "Kontar account deleted.", syncScheduledAt: undefined, updatedAt: Date.now() });
+        const owner = await ctx.db.get(conn.ownerId);
+        if (!owner || owner.kontarUserId !== args.kontarUserId) return { outcome: "disconnected" };
+
+        if (await wasCreatedWithKontar(ctx, owner)) {
+            const { kontarTokens } = await deleteUserAccount(ctx, owner);
+            // Links to other people's Kontar businesses are switched off in Kontar too.
+            if (kontarTokens.length) await ctx.scheduler.runAfter(0, internal.kontar.revokeKontarTokens, { tokenCiphertexts: kontarTokens });
+            await ctx.scheduler.runAfter(0, internal.actions.sendKontarDeletionEmail, { email: owner.email, name: owner.firstName });
+            return { outcome: "deleted" };
+        }
+
+        await ctx.db.patch(owner._id, { kontarUserId: undefined, updatedAt: Date.now() });
+        await ctx.db.insert("notifications", {
+            userId: owner._id,
+            businessId: conn.businessId,
+            title: "Kontar account deleted",
+            description: "The Kontar account linked to AMSquare was deleted. Your AMSquare account stays: sign in with your email code. Records already copied from Kontar are kept.",
+            type: "info",
+            time: "Just now",
+            read: false,
+            createdAt: Date.now(),
+        });
+        return { outcome: "unlinked" };
+    },
+});
+
+// Switches off Kontar tokens of an AMSquare account that was deleted. Kontar answers 401 for a token
+// it already removed, which is fine.
+export const revokeKontarTokens = internalAction({
+    args: { tokenCiphertexts: v.array(v.string()) },
+    handler: async (_ctx, args): Promise<{ revoked: number }> => {
+        const c = kontarConfig();
+        if (!c.tokenKey) return { revoked: 0 };
+        let revoked = 0;
+        for (const box of args.tokenCiphertexts) {
+            try {
+                await revokeToken(c, await decryptToken(box, c.tokenKey));
+                revoked++;
+            } catch { /* unreadable: nothing to revoke */ }
+        }
+        return { revoked };
     },
 });
 
