@@ -165,9 +165,11 @@ test("an account that existed first and was linked to Kontar later is only unlin
     expect(notes.some((x) => x.title === "Kontar account deleted")).toBe(true);
     expect(await t.query(api.auth.me, { sessionToken: owner })).not.toBeNull();
 
-    // Sign in with Kontar no longer reaches this account.
+    // Sign in with Kontar no longer signs this account in directly: a Kontar account with the same
+    // email has to prove the AMSquare account is theirs with an emailed code again.
     kontar.deleted = "";
-    await expect(kontarSignIn(t, false)).rejects.toThrow();
+    const again: any = await captureLogs(() => kontarSignIn(t, false));
+    expect(again.result.status).toBe("verifyEmail");
 });
 
 test("a deleted Kontar account that isn't the owner's only disconnects that business", async () => {
