@@ -64,6 +64,7 @@ export const status = query({
                     lastSyncedAt: conn.lastSyncedAt,
                     lastError: conn.lastError,
                     analytics: conn.analytics ?? null,
+                    storefront: conn.storefront ?? null,
                 }
                 : null,
             clientCount: conn
@@ -438,6 +439,7 @@ export const applySnapshot = internalMutation({
             plan: snap.business?.plan ?? conn.plan,
             currency: snap.business?.currency ?? conn.currency,
             analytics: snap.analytics ?? conn.analytics,
+            storefront: snap.storefront ?? conn.storefront,
             lastSyncedAt: now,
             lastError: undefined,
             syncScheduledAt: undefined,

@@ -113,6 +113,8 @@ export type KontarSnapshot = {
     expenses: KontarExpense[];
     ids: { items: string[]; contacts: string[]; sales: string[]; expenses: string[] };
     analytics: unknown;
+    // Store link visitors and conversion; null until Kontar records them, absent from older Kontar versions.
+    storefront?: unknown;
     full: boolean;
     cursor: string;
 };
