@@ -75,13 +75,15 @@ export async function hmacHex(secret: string, message: string): Promise<string> 
     return Array.from(new Uint8Array(sig)).map((b) => b.toString(16).padStart(2, "0")).join("");
 }
 
-export function authorizeUrl(c: KontarConfig, state: string, challenge: string): string {
+// intent "signin" only changes the wording of Kontar's consent screen ("Sign in to AMSquare with Kontar").
+export function authorizeUrl(c: KontarConfig, state: string, challenge: string, intent?: "signin"): string {
     const u = new URL(`${c.appUrl}/connect/amsquare`);
     u.searchParams.set("client_id", c.clientId);
     u.searchParams.set("redirect_uri", c.redirectUri);
     u.searchParams.set("state", state);
     u.searchParams.set("code_challenge", challenge);
     u.searchParams.set("code_challenge_method", "S256");
+    if (intent) u.searchParams.set("intent", intent);
     return u.toString();
 }
 

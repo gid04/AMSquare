@@ -85,6 +85,9 @@ export default defineSchema({
     // false until the owner proves they control the email; undefined on older accounts
     emailVerified: v.optional(v.boolean()),
     lastLoginAt: v.optional(v.number()),
+    // The Kontar account this owner signs in with ("Sign in with Kontar"). Set only by a Kontar sign-in
+    // or a Connect with Kontar made while signed in, never from an email match alone.
+    kontarUserId: v.optional(v.string()),
 
     // Timestamps
     createdAt: v.number(),
@@ -93,7 +96,8 @@ export default defineSchema({
     .index("by_email", ["email"])
     .index("by_main_user", ["mainUserId"])
     .index("by_invitation_token", ["invitationToken"])
-    .index("by_business", ["businessId"]),
+    .index("by_business", ["businessId"])
+    .index("by_kontar_user", ["kontarUserId"]),
 
   // Businesses. One owner can hold several, arranged in a tree
   // (for example a holding company, its branches, and the businesses under them).
@@ -322,12 +326,37 @@ export default defineSchema({
     .index("by_status", ["status"]),
 
   // A Connect with Kontar request in flight: the state (hashed) and the PKCE verifier, valid 10 minutes.
+  // purpose "signin" is Sign in / Sign up with Kontar, made before anyone is signed in, so it has no owner.
   kontarAuthRequests: defineTable({
-    ownerId: v.id("users"),
+    ownerId: v.optional(v.id("users")),
+    purpose: v.optional(v.literal("signin")),
+    // Started from "Sign up with Kontar" (terms accepted): may create a new account. "Sign in" may not.
+    allowSignup: v.optional(v.boolean()),
     stateHash: v.string(),
     verifier: v.string(),
     expiresAt: v.number(),
-  }).index("by_state_hash", ["stateHash"]),
+  })
+    .index("by_state_hash", ["stateHash"])
+    .index("by_expires", ["expiresAt"]),
+
+  // Sign in with Kontar found an AMSquare account with the same email that isn't linked to Kontar yet.
+  // The link waits here until the person enters the code emailed to that account, which proves the
+  // AMSquare account is theirs. Only a hash of the browser's link token is kept; valid 15 minutes.
+  kontarPendingLinks: defineTable({
+    userId: v.id("users"),
+    linkTokenHash: v.string(),
+    kontarUserId: v.string(),
+    kontarConnectionId: v.string(),
+    kontarBusinessId: v.string(),
+    tokenCiphertext: v.string(),
+    name: v.string(),
+    plan: v.optional(v.string()),
+    currency: v.optional(v.string()),
+    expiresAt: v.number(),
+  })
+    .index("by_link_token_hash", ["linkTokenHash"])
+    .index("by_user", ["userId"])
+    .index("by_expires", ["expiresAt"]),
 
   // Kontar's platform-wide figures for the platform owner's Kontar business (one row per business).
   kontarPlatformFeeds: defineTable({

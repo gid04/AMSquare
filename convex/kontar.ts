@@ -6,6 +6,12 @@
 //   syncConnection -> pulls changes (on Kontar's change ping, every 15 minutes, or "Sync now")
 //   disconnect     -> revokes the token in Kontar; the data already copied stays
 //
+// Sign in / Sign up with Kontar uses the same Kontar approval before anyone is signed in to AMSquare:
+//   startSignIn    -> browser goes to Kontar's consent screen (intent=signin)
+//   finishSignIn   -> code swapped for the token and the merchant's Kontar identity, then
+//                     auth.signInWithKontar signs them in, creates their account, or asks for an
+//                     emailed code when an unlinked AMSquare account already uses that email.
+//
 // Kontar's platform owner can also link Kontar's platform-wide figures to their own Kontar
 // business (linkPlatformFeed). Only the account whose email matches AMSQUARE_PLATFORM_OWNER_EMAIL can.
 import { v } from "convex/values";
@@ -13,6 +19,7 @@ import { action, internalAction, internalMutation, internalQuery, mutation, quer
 import { internal } from "./_generated/api";
 import { Doc, Id } from "./_generated/dataModel";
 import { activeBusinessOf, normalizeEmail, requireMember, requireUser, sha256Hex } from "./lib/session";
+import { linkKontarBusiness } from "./lib/kontarLink";
 import {
     KontarSnapshot, authorizeUrl, connectConfigured, contactToClient, decryptToken, encryptToken, expenseToTransaction,
     feedConfigured, hmacHex, itemToService, kontarConfig, pkceChallenge, randomUrlToken, saleToTransaction,
@@ -126,55 +133,49 @@ export const createConnectedBusiness = internalMutation({
         name: v.string(),
         plan: v.optional(v.string()),
         currency: v.optional(v.string()),
+        kontarUserId: v.optional(v.string()),
     },
-    handler: async (ctx, args) => {
-        const owner = await ctx.db.get(args.ownerId);
-        if (!owner) throw new Error("Account not found.");
-
-        // Connecting the same Kontar business again reuses its AMSquare business.
-        const previous = (await ctx.db.query("kontarConnections").collect())
-            .find((c) => c.ownerId === args.ownerId && c.kontarBusinessId === args.kontarBusinessId);
-        let businessId: Id<"businesses">;
-        if (previous && (await ctx.db.get(previous.businessId))) {
-            businessId = previous.businessId;
-            await ctx.db.patch(previous._id, {
-                kontarConnectionId: args.kontarConnectionId,
-                tokenCiphertext: args.tokenCiphertext,
-                status: "active",
-                plan: args.plan,
-                currency: args.currency,
-                cursor: undefined,
-                lastError: undefined,
-                updatedAt: Date.now(),
-            });
-        } else {
-            businessId = await ctx.db.insert("businesses", {
-                ownerId: args.ownerId,
-                name: args.name || "Kontar business",
-                kind: "Business",
-                source: "kontar",
-                operationRange: [],
-                createdAt: Date.now(),
-                updatedAt: Date.now(),
-            });
-            await ctx.db.insert("kontarConnections", {
-                ownerId: args.ownerId,
-                businessId,
-                kontarConnectionId: args.kontarConnectionId,
-                kontarBusinessId: args.kontarBusinessId,
-                tokenCiphertext: args.tokenCiphertext,
-                status: "active",
-                plan: args.plan,
-                currency: args.currency,
-                createdAt: Date.now(),
-                updatedAt: Date.now(),
-            });
-        }
-        await ctx.db.patch(args.ownerId, { activeBusinessId: businessId });
-        const conn = await ctx.db.query("kontarConnections").withIndex("by_business", (q) => q.eq("businessId", businessId)).first();
-        return { businessId, connectionId: conn!._id };
-    },
+    handler: async (ctx, args) => await linkKontarBusiness(ctx, args),
 });
+
+type KontarTokenResponse = {
+    access_token: string;
+    connection_id: string;
+    business?: { id?: string; name?: string; plan?: string; currency?: string };
+    user?: { id?: string; email?: string | null; name?: string | null };
+};
+
+// Swaps Kontar's single-use code for a read-only token (Konta api/_shared/amsquareConnect.js).
+async function exchangeCode(c: ReturnType<typeof kontarConfig>, code: string, verifier: string): Promise<KontarTokenResponse> {
+    const siteUrl = process.env.CONVEX_SITE_URL;
+    const res = await fetch(`${c.appUrl}/api/amsquare/token`, {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({
+            client_id: c.clientId,
+            client_secret: c.clientSecret,
+            code,
+            code_verifier: verifier,
+            redirect_uri: c.redirectUri,
+            webhook_url: siteUrl ? `${siteUrl}/kontar/ping` : undefined,
+        }),
+    });
+    const body: any = await res.json().catch(() => ({}));
+    if (!res.ok || !body.access_token) {
+        console.error("[kontar] token exchange failed", res.status, body?.error);
+        throw new Error("Kontar didn't accept the connection. Please try again.");
+    }
+    return body as KontarTokenResponse;
+}
+
+// Hands a token we won't use back to Kontar so it stops working there too.
+async function revokeToken(c: ReturnType<typeof kontarConfig>, token: string) {
+    try {
+        await fetch(`${c.appUrl}/api/amsquare/revoke`, { method: "POST", headers: { Authorization: `Bearer ${token}` } });
+    } catch (err) {
+        console.warn("[kontar] revoke call failed", err);
+    }
+}
 
 export const finishConnect = action({
     args: { sessionToken: v.string(), code: v.string(), state: v.string() },
@@ -184,25 +185,7 @@ export const finishConnect = action({
         const req = await ctx.runMutation(internal.kontar.consumeAuthRequest, { sessionToken: args.sessionToken, state: args.state });
         if (!req) throw new Error("This Kontar request has expired. Please connect again.");
 
-        const siteUrl = process.env.CONVEX_SITE_URL;
-        const res = await fetch(`${c.appUrl}/api/amsquare/token`, {
-            method: "POST",
-            headers: { "Content-Type": "application/json" },
-            body: JSON.stringify({
-                client_id: c.clientId,
-                client_secret: c.clientSecret,
-                code: args.code,
-                code_verifier: req.verifier,
-                redirect_uri: c.redirectUri,
-                webhook_url: siteUrl ? `${siteUrl}/kontar/ping` : undefined,
-            }),
-        });
-        const body: any = await res.json().catch(() => ({}));
-        if (!res.ok || !body.access_token) {
-            console.error("[kontar] token exchange failed", res.status, body?.error);
-            throw new Error("Kontar didn't accept the connection. Please try again.");
-        }
-
+        const body = await exchangeCode(c, args.code, req.verifier);
         const { businessId, connectionId } = await ctx.runMutation(internal.kontar.createConnectedBusiness, {
             ownerId: req.ownerId,
             kontarConnectionId: String(body.connection_id),
@@ -211,9 +194,127 @@ export const finishConnect = action({
             name: String(body.business?.name ?? "Kontar business"),
             plan: body.business?.plan,
             currency: body.business?.currency,
+            // Lets this owner use Sign in with Kontar from now on: they are signed in, so it's their account.
+            kontarUserId: body.user?.id ? String(body.user.id) : undefined,
         });
         await ctx.runAction(internal.kontar.syncConnection, { connectionId });
         return { businessId, name: String(body.business?.name ?? "") };
+    },
+});
+
+// ---------------------------------------------------------------------------------------------
+// Sign in / Sign up with Kontar
+// ---------------------------------------------------------------------------------------------
+
+// Whether the login and signup screens show the Kontar button.
+export const signInAvailable = query({
+    args: {},
+    handler: async () => connectConfigured(kontarConfig()),
+});
+
+export const startSignIn = mutation({
+    // signup: started from the signup screen, where the person accepted AMSquare's terms.
+    args: { signup: v.optional(v.boolean()) },
+    handler: async (ctx, args) => {
+        const c = kontarConfig();
+        if (!connectConfigured(c)) throw new Error("Sign in with Kontar isn't set up yet.");
+        // Requests nobody finished are cleared as new ones come in.
+        const stale = await ctx.db.query("kontarAuthRequests").withIndex("by_expires", (q) => q.lt("expiresAt", Date.now())).take(25);
+        for (const r of stale) await ctx.db.delete(r._id);
+        const state = randomUrlToken(24);
+        const verifier = randomUrlToken(48);
+        await ctx.db.insert("kontarAuthRequests", {
+            purpose: "signin",
+            allowSignup: args.signup === true,
+            stateHash: await sha256Hex(state),
+            verifier,
+            expiresAt: Date.now() + AUTH_REQUEST_TTL_MS,
+        });
+        return { url: authorizeUrl(c, state, await pkceChallenge(verifier), "signin") };
+    },
+});
+
+export const consumeSignInRequest = internalMutation({
+    args: { state: v.string() },
+    handler: async (ctx, args) => {
+        const stateHash = await sha256Hex(args.state);
+        const row = await ctx.db
+            .query("kontarAuthRequests")
+            .withIndex("by_state_hash", (q) => q.eq("stateHash", stateHash))
+            .first();
+        if (!row || row.purpose !== "signin") return null;
+        await ctx.db.delete(row._id);
+        if (row.expiresAt < Date.now()) return null;
+        return { verifier: row.verifier, allowSignup: row.allowSignup === true };
+    },
+});
+
+type SignInResult =
+    | { status: "signedIn"; sessionToken: string; firstLogin: boolean; email: string }
+    | { status: "verifyEmail"; email: string; linkToken: string };
+
+export const finishSignIn = action({
+    args: { code: v.string(), state: v.string() },
+    handler: async (ctx, args): Promise<SignInResult> => {
+        const c = kontarConfig();
+        if (!connectConfigured(c)) throw new Error("Sign in with Kontar isn't set up yet.");
+        const req = await ctx.runMutation(internal.kontar.consumeSignInRequest, { state: args.state });
+        if (!req) throw new Error("This Kontar sign-in has expired. Please try again.");
+
+        const body = await exchangeCode(c, args.code, req.verifier);
+        const kontarUserId = body.user?.id ? String(body.user.id) : "";
+        const email = normalizeEmail(String(body.user?.email ?? ""));
+        if (!kontarUserId || !/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(email)) {
+            await revokeToken(c, body.access_token);
+            throw new Error("Your Kontar account has no email address. Add one in Kontar, then try again.");
+        }
+
+        const result: SignInResult | { status: "refused"; error: string } = await ctx.runMutation(internal.auth.signInWithKontar, {
+            kontarUserId,
+            email,
+            name: String(body.user?.name ?? ""),
+            kontarConnectionId: String(body.connection_id),
+            kontarBusinessId: String(body.business?.id ?? ""),
+            tokenCiphertext: await encryptToken(body.access_token, c.tokenKey),
+            businessName: String(body.business?.name ?? "Kontar business"),
+            plan: body.business?.plan,
+            currency: body.business?.currency,
+            allowSignup: req.allowSignup,
+        });
+        if (result.status === "refused") {
+            await revokeToken(c, body.access_token);
+            throw new Error(result.error);
+        }
+        return result;
+    },
+});
+
+export const expiredPendingLinks = internalQuery({
+    args: {},
+    handler: async (ctx) =>
+        await ctx.db.query("kontarPendingLinks").withIndex("by_expires", (q) => q.lt("expiresAt", Date.now())).take(50),
+});
+
+export const deletePendingLink = internalMutation({
+    args: { id: v.id("kontarPendingLinks") },
+    handler: async (ctx, args) => {
+        if (await ctx.db.get(args.id)) await ctx.db.delete(args.id);
+    },
+});
+
+// A pending link nobody confirmed: its Kontar token is revoked in Kontar and the row removed (convex/crons.ts).
+export const cleanupPendingLinks = internalAction({
+    args: {},
+    handler: async (ctx): Promise<{ removed: number }> => {
+        const c = kontarConfig();
+        const rows: Doc<"kontarPendingLinks">[] = await ctx.runQuery(internal.kontar.expiredPendingLinks, {});
+        for (const row of rows) {
+            if (c.tokenKey) {
+                try { await revokeToken(c, await decryptToken(row.tokenCiphertext, c.tokenKey)); } catch { /* unreadable: nothing to revoke */ }
+            }
+            await ctx.runMutation(internal.kontar.deletePendingLink, { id: row._id });
+        }
+        return { removed: rows.length };
     },
 });
 

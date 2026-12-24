@@ -9,7 +9,8 @@ import { AcceptInvitation } from './components/onboarding/AcceptInvitation';
 import { AuthenticatedLayout } from './components/AuthenticatedLayout';
 import { UserData, View } from './types';
 import { FROM_KONTAR_KEY } from './components/KontarPanel';
-import { I18nProvider, deviceLang, langOf, rememberLang } from './utils/i18n';
+import { KONTAR_INTENT_KEY } from './components/KontarSignInButton';
+import { I18nProvider, deviceLang, langOf, rememberLang, translate } from './utils/i18n';
 import { applyTheme } from './utils/theme';
 
 const KONTAR_CALLBACK_KEY = 'amsquare_kontar_callback';
@@ -131,14 +132,34 @@ const App: React.FC = () => {
 
   // Connect with Kontar. "?from=kontar" comes from Kontar's Enterprise upgrade; "?kontar=callback"
   // is Kontar sending the user back after they approved. The callback is kept until a session exists.
+  // When the approval came from "Sign in with Kontar" (the login and signup screens), the callback
+  // signs the person in instead, or asks for an emailed code when their email already has an account.
   const finishKontar = useAction(api.kontar.finishConnect);
+  const finishKontarSignIn = useAction(api.kontar.finishSignIn);
   const [kontarMessage, setKontarMessage] = useState('');
+  const [kontarLink, setKontarLink] = useState<{ email: string; linkToken: string } | null>(null);
   useEffect(() => {
     const params = new URLSearchParams(window.location.search);
     if (params.get('from') === 'kontar') {
       try { sessionStorage.setItem(FROM_KONTAR_KEY, '1'); } catch { /* private mode */ }
     }
-    if (params.get('kontar') === 'callback' && params.get('code') && params.get('state')) {
+    let signingIn = false;
+    try { signingIn = sessionStorage.getItem(KONTAR_INTENT_KEY) === 'signin'; } catch { /* private mode */ }
+    if (params.get('kontar') === 'callback' && params.get('code') && params.get('state') && signingIn) {
+      try { sessionStorage.removeItem(KONTAR_INTENT_KEY); } catch { /* private mode */ }
+      setKontarMessage(translate(preLoginLang, 'Signing you in with Kontar…'));
+      finishKontarSignIn({ code: params.get('code')!, state: params.get('state')! })
+        .then((r) => {
+          if (r.status === 'signedIn') {
+            setKontarMessage('');
+            handleLogin(r.sessionToken, r.firstLogin);
+          } else {
+            setKontarMessage('');
+            setKontarLink({ email: r.email, linkToken: r.linkToken });
+          }
+        })
+        .catch((err) => setKontarMessage(err?.message || translate(preLoginLang, 'Could not sign in with Kontar.')));
+    } else if (params.get('kontar') === 'callback' && params.get('code') && params.get('state')) {
       try { sessionStorage.setItem(KONTAR_CALLBACK_KEY, JSON.stringify({ code: params.get('code'), state: params.get('state') })); } catch { /* private mode */ }
     }
     if (params.has('from') || params.has('kontar')) {
@@ -189,7 +210,7 @@ const App: React.FC = () => {
         initialView={justSignedUp || convertedUserData.isFreshSignup ? View.BUSINESS : View.DASHBOARD}
       />
         : (
-          <OnboardingFlow onLogin={handleLogin} />
+          <OnboardingFlow onLogin={handleLogin} kontarLink={kontarLink} />
         )}
     </I18nProvider>
   );
