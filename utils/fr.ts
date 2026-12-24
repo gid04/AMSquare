@@ -555,6 +555,7 @@ export const fr: Record<string, string> = {
   "I've read and I agree to the": "J'ai lu et j'accepte les",
   "related to AMSquare Enterprise": "d'AMSquare Enterprise",
   "Starts at": "À partir de",
+  "{business} uses the currency of its Kontar shop, so amounts match Kontar.": "{business} utilise la devise de sa boutique Kontar, pour que les montants correspondent à Kontar.",
   "Reduces price by": "Réduit le prix de",
   "Your conversations with Ralph are saved here.": "Vos conversations avec Ralph sont enregistrées ici.",
   "No chats found.": "Aucune discussion trouvée.",

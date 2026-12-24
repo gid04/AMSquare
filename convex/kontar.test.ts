@@ -108,6 +108,13 @@ test("connect, sync, live ping, deletions, read-only rows, disconnect", async ()
     expect(txs.map((x: any) => x.amount).sort()).toEqual([-2500, 10000]);
     const services = await t.query(api.services.getServices, { sessionToken: token });
     expect(services.length).toBe(1);
+    // a Kontar product keeps its one price (it has no plans), in the shop's currency
+    expect(services[0]).toMatchObject({ type: "Product", price: 5000, source: "kontar" });
+    expect(services[0].plans).toBeUndefined();
+    expect(me.currency).toBe("XOF");
+    // a currency picked in Settings doesn't relabel Kontar's amounts
+    await t.mutation(api.auth.updateUser, { sessionToken: token, updates: { currency: "USD" } });
+    expect(((await t.query(api.auth.me, { sessionToken: token })) as any).currency).toBe("XOF");
     const st: any = await t.query(api.kontar.status, { sessionToken: token });
     expect(st.connection.status).toBe("active");
     expect(st.connection.plan).toBe("Enterprise");
