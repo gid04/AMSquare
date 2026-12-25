@@ -44,6 +44,7 @@ const snapshot = (over: Record<string, unknown> = {}) => ({
     expenses: [{ id: "e1", date: "2026-12-16", title: "Flour", category: "Supplies", amount: 2500, currency: "XOF" }],
     ids: { items: ["i1"], contacts: ["c1"], sales: ["s1"], expenses: ["e1"] },
     analytics: { month: { totalRevenue: 10000, coreHealthScore: 72 } },
+    storefront: { month: { visitors: 40, buyers: 4, conversionPct: 10 } },
     full: true,
     cursor: "2026-12-18T12:00:00.000Z",
     ...over,
@@ -119,6 +120,7 @@ test("connect, sync, live ping, deletions, read-only rows, disconnect", async ()
     expect(st.connection.status).toBe("active");
     expect(st.connection.plan).toBe("Enterprise");
     expect(st.connection.analytics.month.coreHealthScore).toBe(72);
+    expect(st.connection.storefront.month.conversionPct).toBe(10);
     expect(st.clientCount).toBe(1);
     // token is stored encrypted
     const conn = await t.run(async (ctx) => ctx.db.query("kontarConnections").first());

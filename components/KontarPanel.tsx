@@ -5,6 +5,7 @@ import { api } from '../convex/_generated/api';
 import { getSessionToken } from '../utils/session';
 import { translate, useI18n } from '../utils/i18n';
 import { KontarMark } from './KontarMark';
+import { StoreVisits, type StoreFunnel } from './StoreVisits';
 
 export const FROM_KONTAR_KEY = 'amsquare_from_kontar';
 
@@ -369,6 +370,7 @@ export const KontarPanel: React.FC<{ businessName?: string }> = ({ businessName 
               {month.aiAllHeadline && <p className="text-xs text-slate-500 mt-3">{month.aiAllHeadline}</p>}
             </div>
           )}
+          {conn.storefront && <StoreVisits data={conn.storefront as StoreFunnel} />}
         </div>
       )}
 
