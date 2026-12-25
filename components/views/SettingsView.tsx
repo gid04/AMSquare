@@ -325,13 +325,18 @@ export const SettingsView: React.FC<SettingsViewProps> = ({
                                 <select
                                     value={userData?.currency || 'USD'}
                                     onChange={(e) => handleUpdate({ currency: e.target.value })}
-                                    className="w-full pl-11 pr-10 py-3 rounded-xl border border-slate-200 bg-white text-slate-700 font-medium focus:outline-none focus:border-black appearance-none cursor-pointer shadow-sm transition-all"
+                                    disabled={!!userData?.kontarSource}
+                                    className="w-full pl-11 pr-10 py-3 rounded-xl border border-slate-200 bg-white text-slate-700 font-medium focus:outline-none focus:border-black appearance-none cursor-pointer shadow-sm transition-all disabled:cursor-not-allowed disabled:opacity-70"
                                 >
-                                    {CURRENCIES.map(c => <option key={c} value={c}>{c}</option>)}
+                                    {(CURRENCIES.includes(userData?.currency || 'USD') ? CURRENCIES : [userData?.currency || 'USD', ...CURRENCIES]).map(c => <option key={c} value={c}>{c}</option>)}
                                 </select>
                                 <ChevronDown className="absolute right-4 top-1/2 -translate-y-1/2 w-4 h-4 text-slate-400 pointer-events-none" />
                             </div>
-                            <p className="text-[11px] text-slate-400 mt-2">{t('Amounts for {business} are shown in this currency.', { business: userData?.businessName || '' })}</p>
+                            <p className="text-[11px] text-slate-400 mt-2">
+                                {userData?.kontarSource
+                                    ? t('{business} uses the currency of its Kontar shop, so amounts match Kontar.', { business: userData?.businessName || '' })
+                                    : t('Amounts for {business} are shown in this currency.', { business: userData?.businessName || '' })}
+                            </p>
                         </div>
                     )}
                 </div>

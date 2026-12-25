@@ -5,6 +5,7 @@ import { api } from '../../convex/_generated/api';
 import { getSessionToken } from '../../utils/session';
 import { UserData, Service, Plan, View, Transaction, ManagedUser, FundingDetails } from '../../types';
 import { currencyLabel, formatMoney } from '../../convex/lib/currency';
+import { hasPlans, periodSuffix, unitPrice } from '../../utils/pricing';
 import { useI18n } from '../../utils/i18n';
 
 interface BusinessViewProps {
@@ -502,7 +503,6 @@ export const BusinessView: React.FC<BusinessViewProps> = ({ userData, onUpdateUs
 
     // Derived state for selected service in invoice form
     const selectedServiceForInvoice = servicesList.find((s: any) => s._id === newInvoice.serviceId);
-    const selectedPlanForInvoice = selectedServiceForInvoice?.plans?.find((p: any) => p.id === newInvoice.planId);
 
     // CRUD Logic
     const handleSaveItem = async () => {
@@ -631,16 +631,10 @@ export const BusinessView: React.FC<BusinessViewProps> = ({ userData, onUpdateUs
         // Default quantity to 1 when selecting a new service
         const defaultQty = 1;
 
-        let amount = 0;
-        let planId = '';
-
-        if (service?.type === 'Service') {
-            amount = (service.price || 0) * defaultQty;
-        } else if (service?.type === 'Product' && service.plans && service.plans.length > 0) {
-            // Default to first plan
-            planId = service.plans[0].id;
-            amount = service.plans[0].price * defaultQty;
-        }
+        // Products default to their first plan; products synced from Kontar use their own price.
+        const unit = unitPrice(service);
+        const planId = unit.plan?.id ?? '';
+        const amount = unit.price * defaultQty;
 
         setNewInvoice(prev => ({
             ...prev,
@@ -665,39 +659,22 @@ export const BusinessView: React.FC<BusinessViewProps> = ({ userData, onUpdateUs
 
     const handleQuantityChange = (qty: number) => {
         const service = servicesList.find((s: any) => s._id === newInvoice.serviceId);
-        let unitPrice = 0;
-
-        if (service?.type === 'Service') {
-            unitPrice = service.price || 0;
-        } else if (service?.type === 'Product') {
-            const plan = service.plans?.find((p: any) => p.id === newInvoice.planId);
-            unitPrice = plan?.price || 0;
-        }
+        const unit = service ? unitPrice(service, newInvoice.planId).price : 0;
 
         setNewInvoice(prev => ({
             ...prev,
             quantity: qty,
-            amount: unitPrice * qty
+            amount: unit * qty
         }));
     };
 
     const handleGenerateInvoice = () => {
         const service = servicesList.find((s: any) => s._id === newInvoice.serviceId);
-        let unitPrice = 0;
-        let billingFrequency = 'One-time';
+        const unit = unitPrice(service as any, newInvoice.planId);
+        const unitPriceValue = unit.price;
+        const billingFrequency = unit.period;
         let serviceName = service ? (service as any).name : 'Custom Service';
-
-        if (service?.type === 'Service') {
-            unitPrice = service.price || 0;
-            billingFrequency = service.frequency || 'One-time';
-        } else if (service?.type === 'Product') {
-            const plan = (service as any).plans?.find((p: any) => p.id === newInvoice.planId);
-            if (plan) {
-                unitPrice = plan.price;
-                billingFrequency = plan.billingPeriod;
-                serviceName = `${(service as any).name} - ${plan.name}`;
-            }
-        }
+        if (unit.plan) serviceName = `${(service as any).name} - ${unit.plan.name}`;
 
         const invData: InvoiceData = {
             id: `INV-${Math.floor(Math.random() * 10000)}`,
@@ -707,7 +684,7 @@ export const BusinessView: React.FC<BusinessViewProps> = ({ userData, onUpdateUs
             clientEmail: newInvoice.clientEmail,
             serviceName,
             quantity: newInvoice.quantity,
-            unitPrice,
+            unitPrice: unitPriceValue,
             billingFrequency,
             amount: newInvoice.amount,
             dueDate: newInvoice.dueDate,
@@ -1282,18 +1259,16 @@ export const BusinessView: React.FC<BusinessViewProps> = ({ userData, onUpdateUs
                                                 <div className="text-xs text-slate-500 truncate max-w-[200px]">{service.description}</div>
                                             </td>
                                             <td className="px-5 py-4">
-                                                {service.type === 'Service' ? (
+                                                {!hasPlans(service) ? (
+                                                    // Services, and products with one price (such as products synced from Kontar).
                                                     <div>
                                                         <div className="font-mono font-medium text-slate-900">
-                                                            {money(service.price || 0)}
+                                                            {money(unitPrice(service).price)}
                                                             <span className="text-xs text-slate-400 font-sans ml-1">
-                                                                /{service.frequency === 'One-time' ? 'unit' :
-                                                                    service.frequency === 'Hourly' ? 'hr' :
-                                                                        service.frequency === 'Daily' ? 'day' :
-                                                                            service.frequency === 'Yearly' ? 'yr' : 'mo'}
+                                                                /{periodSuffix(unitPrice(service).period)}
                                                             </span>
                                                         </div>
-                                                        <div className="text-[10px] text-slate-400 font-bold uppercase">{service.frequency}</div>
+                                                        {service.frequency && <div className="text-[10px] text-slate-400 font-bold uppercase">{service.frequency}</div>}
                                                     </div>
                                                 ) : (
                                                     <div>
@@ -1665,7 +1640,7 @@ export const BusinessView: React.FC<BusinessViewProps> = ({ userData, onUpdateUs
                                                     </div>
                                                 </div>
 
-                                                {selectedServiceForInvoice?.type === 'Product' && (
+                                                {hasPlans(selectedServiceForInvoice) && (
                                                     <div className="space-y-1.5 animate-fade-in">
                                                         <label className="text-[10px] font-bold text-slate-500 uppercase ml-1">{t('Select Plan')}</label>
                                                         <div className="relative">
@@ -1685,7 +1660,7 @@ export const BusinessView: React.FC<BusinessViewProps> = ({ userData, onUpdateUs
 
                                                 <div className="space-y-1.5">
                                                     <label className="text-[10px] font-bold text-slate-500 uppercase ml-1">
-                                                        {getQuantityLabel(selectedServiceForInvoice?.type === 'Service' ? selectedServiceForInvoice?.frequency : selectedPlanForInvoice?.billingPeriod)}
+                                                        {getQuantityLabel(unitPrice(selectedServiceForInvoice, newInvoice.planId).period)}
                                                     </label>
                                                     <div className="flex items-center gap-3">
                                                         <input
