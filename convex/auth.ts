@@ -25,13 +25,16 @@ import { applyPendingKontarLink, linkKontarBusiness, PENDING_LINK_TTL_MS, pendin
 import { randomUrlToken } from "./lib/kontar";
 import { deleteUserAccount, deletionSummary as deletionSummaryOf } from "./lib/accountDeletion";
 
-// The currency the business's amounts are shown in: set in Settings, else its Kontar shop's, else its location's.
+// The currency the business's amounts are shown in. A business synced from a Kontar shop uses the
+// shop's currency, because its prices, sales and expenses arrive in that currency and are not converted.
+// Otherwise: the one set in Settings, else its location's.
 export async function businessCurrency(ctx: { db: any }, business: Doc<"businesses">): Promise<string> {
-    if (business.currency) return business.currency;
     if (business.source === "kontar") {
         const conn = await ctx.db.query("kontarConnections").withIndex("by_business", (q: any) => q.eq("businessId", business._id)).first();
-        if (conn?.currency) return String(conn.currency).toUpperCase();
+        const code = String(conn?.currency ?? "").trim().toUpperCase();
+        if (/^[A-Z]{3}$/.test(code)) return code;
     }
+    if (business.currency) return business.currency;
     if (business.kontarPlatformFeed) return "XOF";
     return currencyForLocation(business.location) ?? "USD";
 }

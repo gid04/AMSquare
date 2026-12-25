@@ -2,7 +2,7 @@ import { v } from "convex/values";
 import { query } from "./_generated/server";
 import { EDITORS, requireMember, requireRole } from "./lib/session";
 import { isPlatformOwner } from "./kontar";
-import { currencyForLocation } from "./lib/currency";
+import { businessCurrency } from "./auth";
 
 const RECENT_TRANSACTIONS = 15;
 const TOP_CATEGORIES = 6;
@@ -82,7 +82,7 @@ export const agentContext = query({
                 operationRange: b.operationRange ?? [],
                 funding: b.funding ?? null,
                 bankConnected: !!b.hasConnectedBank,
-                currency: b.currency ?? (b.kontarPlatformFeed ? "XOF" : currencyForLocation(b.location)) ?? null,
+                currency: await businessCurrency(ctx, b),
             },
             ...(kontarPlatform ? { kontarPlatform } : {}),
             user: { firstName: m.user.firstName ?? null, role: m.role },

@@ -321,6 +321,8 @@ export default defineSchema({
     syncScheduledAt: v.optional(v.number()),
     // Kontar's own analytics (week / month / year), as Kontar computes them.
     analytics: v.optional(v.any()),
+    // Store link visitors, conversion rate and drop-off by stage (week / month / year), from Kontar.
+    storefront: v.optional(v.any()),
     createdAt: v.number(),
     updatedAt: v.number(),
   })
