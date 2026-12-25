@@ -23,6 +23,7 @@ import { currencyForLocation } from "./lib/currency";
 import { checkPasscode, PASSCODE_LOCK_MS, PASSCODE_MAX_ATTEMPTS } from "./lib/passcode";
 import { applyPendingKontarLink, linkKontarBusiness, PENDING_LINK_TTL_MS, pendingLinkHash } from "./lib/kontarLink";
 import { randomUrlToken } from "./lib/kontar";
+import { deleteUserAccount, deletionSummary as deletionSummaryOf } from "./lib/accountDeletion";
 
 // The currency the business's amounts are shown in. A business synced from a Kontar shop uses the
 // shop's currency, because its prices, sales and expenses arrive in that currency and are not converted.
@@ -381,6 +382,8 @@ export const signInWithKontar = internalMutation({
                 ...newOwnerDefaults(""),
                 userType: "main",
                 kontarUserId: args.kontarUserId,
+                // Belongs to that Kontar account: deleted with it (kontar.kontarAccountDeleted).
+                createdVia: "kontar",
                 createdAt: Date.now(),
                 updatedAt: Date.now(),
             });
@@ -461,79 +464,33 @@ export const updateUser = mutation({
     },
 });
 
-// Delete the signed-in user's account. An owner's delete removes the whole business.
+// What deleting the signed-in user's account would remove, for the Settings confirmation.
+export const deletionSummary = query({
+    args: { sessionToken: v.string() },
+    handler: async (ctx, args) => {
+        const user = await getSessionUser(ctx, args.sessionToken);
+        if (!user) return null;
+        return await deletionSummaryOf(ctx, user);
+    },
+});
+
+// Delete the signed-in user's account (Settings). An owner's delete removes every business they own,
+// their team and their Kontar links; their Kontar account itself is untouched. A team member's delete
+// removes only their own login. The person confirms by typing their email address.
 export const deleteAccount = mutation({
     args: {
         sessionToken: v.string(),
+        confirmEmail: v.optional(v.string()),
     },
     handler: async (ctx, args) => {
         const user = await requireUser(ctx, args.sessionToken);
-        const userId = user._id;
-
-        const deleteSessions = async (id: Id<"users">) => {
-            const sessions = await ctx.db
-                .query("sessions")
-                .withIndex("by_user", (q) => q.eq("userId", id))
-                .collect();
-            for (const s of sessions) await ctx.db.delete(s._id);
-        };
-
-        const pendingLinks = await ctx.db
-            .query("kontarPendingLinks")
-            .withIndex("by_user", (q) => q.eq("userId", userId))
-            .collect();
-        for (const p of pendingLinks) await ctx.db.delete(p._id);
-
-        // Email connections belong to each person.
-        const ownConnections = await ctx.db
-            .query("emailConnections")
-            .withIndex("by_user", (q) => q.eq("userId", userId))
-            .collect();
-        for (const e of ownConnections) await ctx.db.delete(e._id);
-
-        if (user.userType === "main") {
-            const tables = ["transactions", "services", "invoices", "notifications", "automations", "discounts"] as const;
-            for (const table of tables) {
-                const rows = await ctx.db
-                    .query(table)
-                    .withIndex("by_user", (q) => q.eq("userId", userId))
-                    .collect();
-                for (const row of rows) await ctx.db.delete(row._id);
-            }
-            const businesses = await ctx.db
-                .query("businesses")
-                .withIndex("by_owner", (q) => q.eq("ownerId", userId))
-                .collect();
-            for (const b of businesses) {
-                for (const table of ["clients", "kontarConnections", "kontarPlatformFeeds"] as const) {
-                    const rows = await ctx.db
-                        .query(table)
-                        .withIndex("by_business", (q) => q.eq("businessId", b._id))
-                        .collect();
-                    for (const row of rows) await ctx.db.delete(row._id);
-                }
-                await ctx.db.delete(b._id);
-            }
-            const pending = await ctx.db.query("kontarAuthRequests").collect();
-            for (const r of pending) if (r.ownerId === userId) await ctx.db.delete(r._id);
-            // Staff accounts only exist inside this business.
-            const staff = await ctx.db
-                .query("users")
-                .withIndex("by_main_user", (q) => q.eq("mainUserId", userId))
-                .collect();
-            for (const s of staff) {
-                await deleteSessions(s._id);
-                const conns = await ctx.db
-                    .query("emailConnections")
-                    .withIndex("by_user", (q) => q.eq("userId", s._id))
-                    .collect();
-                for (const c of conns) await ctx.db.delete(c._id);
-                await ctx.db.delete(s._id);
-            }
+        if (args.confirmEmail !== undefined && normalizeEmail(args.confirmEmail) !== user.email) {
+            throw new Error("The email address you typed doesn't match this account.");
         }
-
-        await deleteSessions(userId);
-        await ctx.db.delete(userId);
+        const { kontarTokens } = await deleteUserAccount(ctx, user);
+        if (kontarTokens.length) {
+            await ctx.scheduler.runAfter(0, internal.kontar.revokeKontarTokens, { tokenCiphertexts: kontarTokens });
+        }
         return { success: true };
     },
 });

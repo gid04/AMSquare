@@ -106,6 +106,40 @@ export const sendWelcomeEmail = internalAction({
     },
 });
 
+// Sent when an AMSquare account made with "Sign up with Kontar" is deleted because its Kontar account was.
+export const sendKontarDeletionEmail = internalAction({
+    args: { email: v.string(), name: v.string() },
+    handler: async (_ctx, args) => {
+        const resendApiKey = process.env.RESEND_API_KEY;
+        if (!resendApiKey) {
+            console.log(`[DEV MODE] Kontar deletion email to ${args.email}`);
+            return { success: false, error: "Missing API Key" };
+        }
+        const resend = new Resend(resendApiKey);
+        try {
+            const { error } = await resend.emails.send({
+                from: "AMSquare <test@amsquare.xyz>",
+                to: args.email,
+                subject: "Your AMSquare account was deleted",
+                html: `
+          <div style="font-family: sans-serif; max-width: 600px; margin: 0 auto;">
+            <p>Hi ${escapeHtml(args.name)},</p>
+            <p>You created your AMSquare account with your Kontar account. That Kontar account was deleted, so your AMSquare account and its data were deleted too.</p>
+          </div>
+        `,
+            });
+            if (error) {
+                console.error("Resend API Error:", error);
+                return { success: false, error: error.message };
+            }
+            return { success: true };
+        } catch (err: any) {
+            console.error("Failed to send email:", err);
+            return { success: false, error: err.message };
+        }
+    },
+});
+
 // Where invitation links point. SITE_URL overrides it (for a staging site); never localhost in production.
 export const DEFAULT_SITE_URL = "https://entreprise.amsquare.xyz";
 export function inviteLink(token: string, siteUrl = process.env.SITE_URL): string {

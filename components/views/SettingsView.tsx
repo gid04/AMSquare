@@ -2,13 +2,13 @@
 import React, { useState, useEffect } from 'react';
 import { UserData } from '../../types';
 import { Settings, Image, Globe, Lock, Bell, ChevronRight, Check, Shield, Smartphone, Mail, CreditCard, ArrowLeft, DollarSign, Clock, ChevronDown, Link2, Code, Webhook, Key, Copy, Plus, Trash2, RefreshCw, CheckCircle2, XCircle, AlertCircle, Eye, EyeOff, X, Palette, User, Zap, Briefcase, MapPin, FileText, Building2, Wallet, Share2, ArrowRight } from 'lucide-react';
-import { useMutation } from 'convex/react';
 import { api } from '../../convex/_generated/api';
 import { getSessionToken } from '../../utils/session';
 import { LANGUAGES, langOf, rememberLang, useI18n } from '../../utils/i18n';
 import { applyTheme } from '../../utils/theme';
 import { CURRENCIES } from '../../convex/lib/currency';
 import { BusinessSetup } from '../BusinessSetup';
+import { DeleteAccountDialog } from '../DeleteAccountDialog';
 
 interface SettingsViewProps {
     userData?: UserData;
@@ -106,22 +106,8 @@ export const SettingsView: React.FC<SettingsViewProps> = ({
     const [bankConnected, setBankConnected] = useState(userData?.hasConnectedBank || false);
     const [isConnectingBank, setIsConnectingBank] = useState(false);
 
-    // Auth & Delete
-    const deleteAccount = useMutation(api.auth.deleteAccount);
-    const [isDeleting, setIsDeleting] = useState(false);
+    // Delete account (Settings main page)
     const [showDeleteConfirm, setShowDeleteConfirm] = useState(false);
-
-    const handleDeleteAccount = async () => {
-        if (!userData?._id) return;
-        setIsDeleting(true);
-        try {
-            await deleteAccount({ sessionToken: getSessionToken() });
-            window.location.reload();
-        } catch (error) {
-            console.error("Failed to delete account:", error);
-            setIsDeleting(false);
-        }
-    };
 
     // Effect to handle external navigation props
     useEffect(() => {
@@ -599,27 +585,6 @@ export const SettingsView: React.FC<SettingsViewProps> = ({
                 </div>
             </div>
 
-            <div className="h-px bg-slate-100"></div>
-
-            {/* Danger Zone */}
-            <div className="space-y-4 pt-2">
-                <h3 className="text-xs font-bold text-red-500 uppercase flex items-center gap-2">
-                    <AlertCircle className="w-3.5 h-3.5" /> Danger Zone
-                </h3>
-                <div className="bg-red-50 border border-red-100 rounded-xl p-4 flex items-center justify-between">
-                    <div>
-                        <h4 className="text-sm font-bold text-red-900">{t('Delete Account')}</h4>
-                        <p className="text-xs text-red-700 mt-1">{t('Permanently delete your account and all associated data.')}</p>
-                    </div>
-                    <button
-                        onClick={() => setShowDeleteConfirm(true)}
-                        className="px-4 py-2 bg-white border border-red-200 text-red-600 font-bold text-xs rounded-lg hover:bg-red-600 hover:text-white transition-colors"
-                    >
-                        {t('Delete Account')}
-                    </button>
-                </div>
-            </div>
-
             {/* Conditional footer buttons for Requirement Flow */}
             <div className="p-6 bg-slate-50 border-t border-slate-200 flex justify-end gap-3">
                 {isInRequirementMode && onReturnToBusiness ? (
@@ -679,56 +644,6 @@ export const SettingsView: React.FC<SettingsViewProps> = ({
                 )
             }
 
-            {/* Delete Account Modal */}
-            {showDeleteConfirm && (
-                <div className="fixed inset-0 z-50 bg-black/50 backdrop-blur-sm flex items-center justify-center p-6 animate-fade-in">
-                    <div className="bg-white rounded-2xl w-full max-w-md shadow-2xl border border-slate-200 overflow-hidden transform transition-all h-auto">
-                        <div className="p-6">
-                            <div className="w-12 h-12 bg-red-50 rounded-full flex items-center justify-center mx-auto mb-4 text-red-500">
-                                <AlertCircle className="w-6 h-6" />
-                            </div>
-                            <h3 className="text-xl font-bold text-slate-900 text-center mb-2">{t('Delete Account?')}</h3>
-                            <p className="text-sm text-slate-500 text-center mb-6">
-                                {t('This action is permanent and cannot be undone. All your data, including transactions, services, and team members, will be permanently erased.')}
-                            </p>
-
-                            <div className="bg-slate-50 p-4 rounded-xl border border-slate-100 mb-6">
-                                <label className="block text-xs font-bold text-slate-500 uppercase mb-2">
-                                    Type "{userData?.businessName} - {userData?.firstName}" to confirm
-                                </label>
-                                <input
-                                    type="text"
-                                    className="w-full px-4 py-3 rounded-lg border border-slate-300 focus:border-red-500 focus:ring-2 focus:ring-red-200 outline-none transition-all font-medium"
-                                    placeholder={`${userData?.businessName} - ${userData?.firstName}`}
-                                    id="delete-confirmation-input"
-                                />
-                            </div>
-
-                            <div className="flex gap-3">
-                                <button
-                                    onClick={() => setShowDeleteConfirm(false)}
-                                    className="flex-1 py-3 border border-slate-200 rounded-xl font-bold text-slate-600 hover:bg-slate-50 transition-colors"
-                                >
-                                    {t('Cancel')}
-                                </button>
-                                <button
-                                    onClick={() => {
-                                        const input = document.getElementById('delete-confirmation-input') as HTMLInputElement;
-                                        if (input.value === `${userData?.businessName} - ${userData?.firstName}`) {
-                                            handleDeleteAccount();
-                                        } else {
-                                            alert("Confirmation does not match.");
-                                        }
-                                    }}
-                                    className="flex-1 py-3 bg-red-500 text-white rounded-xl font-bold hover:bg-red-600 transition-colors shadow-lg shadow-red-500/30"
-                                >
-                                    {isDeleting ? 'Deleting...' : 'Delete Permanently'}
-                                </button>
-                            </div>
-                        </div>
-                    </div>
-                </div>
-            )}
         </div >
     );
 
@@ -1044,6 +959,29 @@ export const SettingsView: React.FC<SettingsViewProps> = ({
                             <ChevronRight className="w-4 h-4 text-slate-300 group-hover:text-black transition-colors" />
                         </div>
                     </div>
+
+                    <h3 className="text-xs font-bold text-red-500 uppercase tracking-wider px-1">{t('Account')}</h3>
+                    <div className="bg-white rounded-2xl border border-red-100 shadow-sm overflow-hidden mb-6">
+                        <div className="p-5 flex items-center justify-between gap-4">
+                            <div className="flex items-center gap-4 min-w-0">
+                                <div className="p-2.5 bg-red-50 text-red-500 rounded-lg shrink-0"><Trash2 className="w-5 h-5" /></div>
+                                <div className="min-w-0">
+                                    <h3 className="font-bold text-slate-900 text-sm">{t('Delete account')}</h3>
+                                    <p className="text-xs text-slate-500 mt-0.5">
+                                        {userData?.userType === 'staff'
+                                            ? t('Remove your login. The business and its records stay with its owner.')
+                                            : t('Permanently delete your account, your businesses and all their data.')}
+                                    </p>
+                                </div>
+                            </div>
+                            <button
+                                onClick={() => setShowDeleteConfirm(true)}
+                                className="px-4 py-2 bg-white border border-red-200 text-red-600 font-bold text-xs rounded-lg hover:bg-red-600 hover:text-white transition-colors shrink-0"
+                            >
+                                {t('Delete')}
+                            </button>
+                        </div>
+                    </div>
                 </div>
             )}
 
@@ -1056,35 +994,8 @@ export const SettingsView: React.FC<SettingsViewProps> = ({
             {activeTab === 'security' && renderSecuritySettings()}
             {activeTab === 'connectors' && renderIntegrationsSettings()}
 
-            {/* Delete Account Confirmation Modal */}
-            {showDeleteConfirm && (
-                <div className="absolute inset-0 z-50 bg-white/90 backdrop-blur-sm flex items-center justify-center p-6 animate-fade-in">
-                    <div className="bg-white rounded-2xl w-full max-w-sm shadow-2xl border border-slate-200 overflow-hidden text-center p-6">
-                        <div className="w-12 h-12 bg-red-50 rounded-full flex items-center justify-center mx-auto mb-4 text-red-500">
-                            <Trash2 className="w-6 h-6" />
-                        </div>
-                        <h3 className="text-lg font-bold text-slate-900 mb-2">{t('Delete your account?')}</h3>
-                        <p className="text-sm text-slate-500 mb-6">
-                            {t('This action cannot be undone. All your data, including transactions and invoices, will be permanently removed.')}
-                        </p>
-                        <div className="flex gap-3">
-                            <button
-                                onClick={() => setShowDeleteConfirm(false)}
-                                className="flex-1 py-3 border border-slate-200 rounded-xl font-bold text-slate-600 hover:bg-slate-50"
-                                disabled={isDeleting}
-                            >
-                                {t('Cancel')}
-                            </button>
-                            <button
-                                onClick={handleDeleteAccount}
-                                className="flex-1 py-3 bg-red-600 text-white rounded-xl font-bold hover:bg-red-700 disabled:opacity-70 flex items-center justify-center gap-2"
-                                disabled={isDeleting}
-                            >
-                                {isDeleting ? 'Deleting...' : 'Yes, Delete'}
-                            </button>
-                        </div>
-                    </div>
-                </div>
+            {showDeleteConfirm && userData?.email && (
+                <DeleteAccountDialog email={userData.email} onClose={() => setShowDeleteConfirm(false)} />
             )}
         </div>
     );

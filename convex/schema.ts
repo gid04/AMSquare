@@ -88,6 +88,9 @@ export default defineSchema({
     // The Kontar account this owner signs in with ("Sign in with Kontar"). Set only by a Kontar sign-in
     // or a Connect with Kontar made while signed in, never from an email match alone.
     kontarUserId: v.optional(v.string()),
+    // "kontar": made by Sign up with Kontar, so it is deleted when that Kontar account is deleted.
+    // An account that existed first and was linked to Kontar later is only unlinked.
+    createdVia: v.optional(v.literal("kontar")),
 
     // Timestamps
     createdAt: v.number(),
